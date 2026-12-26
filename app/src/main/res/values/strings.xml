@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lumen Home</string>
+    <string name="phase_subtitle">Phase 0 · Foundation &amp; Diagnostics</string>
+    <string name="device_section_title">Device Profile</string>
+    <string name="diag_section_title">Diagnostics</string>
+    <string name="perf_overlay_title">FPS &amp; Memory Overlay</string>
+    <string name="perf_overlay_desc">In-app readout · drag to move · pauses when hidden</string>
+    <string name="open_crash_logs">Open Crash Logs</string>
+    <string name="trigger_test_crash">Trigger Test Crash</string>
+    <string name="test_crash_confirm_title">Trigger test crash?</string>
+    <string name="test_crash_confirm_msg">This intentionally throws an exception to verify crash logging and crash-loop tracking. Reopen Lumen Home afterwards to inspect and share the saved log.</string>
+    <string name="test_crash_confirm_ok">Crash Now</string>
+    <string name="cancel">Cancel</string>
+    <string name="crash_logs_title">Crash Logs</string>
+    <string name="crash_logs_empty">No crash logs recorded yet.</string>
+    <string name="action_share">Share</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_clear_all">Clear All</string>
+    <string name="copied_toast">Crash log copied</string>
+    <string name="cleared_toast">Crash logs cleared</string>
+    <string name="share_chooser_title">Share crash log</string>
+    <string name="no_share_target">No app available to share crash log</string>
+    <string name="roadmap_section_title">Build Roadmap (Scroll to test frame pacing)</string>
+    <string name="budget_hint">Targets: &lt;16.6 ms/frame (60 Hz) · &lt;100 MB idle PSS</string>
+    <string name="back">Back</string>
+    <string name="crash_loop_note">Crash-loop guard counter (last 60s): %1$d</string>
+    <string name="crash_log_count_format">Open Crash Logs (%1$d)</string>
+    <string name="reset_crash_guard">Reset Guard</string>
+    <string name="crash_guard_reset_toast">Crash-loop guard cleared</string>
+</resources>

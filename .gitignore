@@ -1,0 +1,20 @@
+# Gradle / Android build artifacts
+.gradle/
+**/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Intentionally keep the fixed debug/sideload keystore in this private repo
+!keystore/debug.keystore

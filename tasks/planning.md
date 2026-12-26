@@ -40,8 +40,8 @@ flowchart TD
 | `core/diag` | 0 | Crash capture (synchronous `commit()`), crash-loop tracking, in-app log viewer + `FileProvider` share, FPS/PSS overlay | `CrashHandler`, `CrashLoopGuard`, `CrashLogActivity`, `PerfOverlayView` |
 | `core/prefs` | 0 | Versioned `SharedPreferences` keys and atomic temp-file-rename JSON storage | `PrefsStore`, `AtomicJsonStore` |
 | `core/ui` | 0–1 | Design tokens, `SpringAnimation` presets, cutout/insets utilities, original vector/Canvas helpers | `Tokens`, `SpringPresets`, `InsetsHelper` |
-| `core/miui` | 0–1+ | MIUI 12 detection, permission probes, safe Settings `Intent` launchers, setup checklist screen, limitation notices | `MiuiDetector`, `PermissionStatus`, `MiuiIntents`, `MiuiSetupActivity` |
-| `launcher` | 1–2 | `HOME` activity, grid & dock layout, drag/drop, folders, app repository, LRU/disk icon cache, drawer, search, crash-loop recovery | `HomeActivity`, `WorkspaceView`, `DockView`, `AppDrawerSheet`, `AppRepository`, `IconCache`, `LayoutStore`, `FolderPopup`, `CrashLoopRecoveryActivity` |
+| `core/miui` | 0–1, 4+ | MIUI 12 detection, permission probes, safe Settings `Intent` launchers, setup checklist screen (Phase 1: Autostart, Battery saver, gesture notice only; Phase 4+: add Overlay, Background pop-up, Notification access) | `MiuiDetector`, `PermissionStatus`, `MiuiIntents`, `MiuiSetupActivity` |
+| `launcher` | 1–2 | `HOME` activity (Phase 2 draws copied/default wallpaper via shared crop mapping; Phase 6 switches to transparent window when live wallpaper is active), grid & dock layout, drag/drop, folders, app repository, LRU/disk icon cache, drawer, search, crash-loop recovery | `HomeActivity`, `WorkspaceView`, `DockView`, `AppDrawerSheet`, `AppRepository`, `IconCache`, `LayoutStore`, `FolderPopup`, `CrashLoopRecoveryActivity` |
 | `core/glass` | 2 | Wallpaper source copy/versioning, single downscale, pure-Kotlin StackBlur off-thread, disk+memory cache, aligned crop rendering + 1dp gradient border | `WallpaperSourceStore`, `StackBlur`, `GlassBlurCache`, `GlassBackdropView`, `WallpaperCropMapper` |
 | `widgets` | 3 | Native custom-View widgets embedded directly inside workspace grid (no `AppWidgetHost`) | `ClockWidgetView`, `BatteryWidgetView`, `WeatherWidgetView`, `OpenMeteoClient`, `MediaWidgetView` |
 | `island` | 4 | Notification/media listener + `TYPE_APPLICATION_OVERLAY` pill positioned below status bar respecting cutout | `IslandNotificationListener`, `MediaTracker`, `IslandOverlayService`, `IslandPillView` |
@@ -74,13 +74,18 @@ Only declare permissions in the phase that actually uses them.
 | Shizuku (`moe.shizuku.manager.permission.API_V23`) | 5 | Optional | Extra direct toggles only if user installs and authorizes Shizuku | App works 100% on `PublicApiBackend` with zero Shizuku errors |
 | `BIND_WALLPAPER` (service decl.) | 6 | System-bound | Exposes `WallpaperService` to system wallpaper picker | Home screen still renders glass & static shared wallpaper copy cleanly |
 
-### MIUI 12-Specific Manual Permissions (Setup Screen)
-Cannot all be programmatically read accurately on MIUI 12 without hidden APIs — UI honestly shows **"Check manually"** rather than guessing "Granted":
+### MIUI 12-Specific Manual Permissions (Setup Screen — Phased)
+Cannot all be programmatically read accurately on MIUI 12 without hidden APIs — UI honestly shows **"Check manually"** rather than guessing "Granted". Rows are added only when their corresponding permissions/features exist in the manifest:
+
+**Phase 1 (initial setup screen — ONLY these items + gesture nav notice):**
 1. **Autostart** (Security → Permissions → Autostart, or MIUI `AutoStartManagementActivity`)
 2. **Battery saver → "No restrictions"** (App info → Battery saver, fallback to `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` / app details)
-3. **Display over other apps** (`Settings.canDrawOverlays` is reliable; link to `ACTION_MANAGE_OVERLAY_PERMISSION`)
-4. **Notification access** (`Settings.Secure` `enabled_notification_listeners` is reliable; link to `ACTION_NOTIFICATION_LISTENER_SETTINGS`)
-5. **Display pop-up windows while running in the background** (MIUI `PermissionsEditorActivity`, best-effort check via note/guidance; fallback to App Details)
+3. **Gesture navigation limitation notice** (explaining MIUI 12 forces 3-button nav on third-party launchers)
+
+**Phase 4 (added when `SYSTEM_ALERT_WINDOW` and `BIND_NOTIFICATION_LISTENER_SERVICE` are declared):**
+4. **Display over other apps** (`Settings.canDrawOverlays` is reliable; link to `ACTION_MANAGE_OVERLAY_PERMISSION`)
+5. **Display pop-up windows while running in the background** (MIUI `PermissionsEditorActivity`, best-effort guidance; fallback to App Details)
+6. **Notification access** (`Settings.Secure` `enabled_notification_listeners` is reliable; link to `ACTION_NOTIFICATION_LISTENER_SETTINGS`)
 
 ---
 
@@ -120,6 +125,8 @@ Cannot all be programmatically read accurately on MIUI 12 without hidden APIs �
 | **Widgets** | Native custom `View` subclasses hosted in grid | Forbidden `AppWidgetHost` avoided; guarantees `<16.6ms` control, zero cross-process IPC stalls, consistent Liquid Glass visuals. |
 | **Control Center defaults** | Public APIs + Android 10 Settings Panels | Respects `targetSdk = 29` platform restrictions honestly, works without root/Shizuku. Shizuku sits purely behind an optional interface. |
 | **Phase 6 rendering** | `Canvas` first; OpenGL ES 2.0 **only if** Canvas misses 16.6ms on Redmi 9i | Simpler code, lower VRAM/PSS footprint, easier alignment with glass crops; EGL/shader complexity only paid if measured necessary. |
+| **Distribution per phase** | GitHub Release via `gh` with new tag + increasing `versionCode` | Gives the user a direct phone-downloadable APK link each phase while ensuring sideload upgrades always replace the previous build cleanly (same committed keystore + higher `versionCode`). |
+| **Wallpaper rendering & alignment** | `HomeActivity` draws the same copied/default wallpaper with `WallpaperCropMapper` in Phase 2; switches to a transparent window showing `ParallaxWallpaperService` in Phase 6 | Guarantees pixel-aligned Liquid Glass blur crops immediately in Phase 2 even when the system wallpaper differs, and avoids double-drawing the wallpaper once our live wallpaper is active in Phase 6. |
 | **Debug keystore** | Fixed `keystore/debug.keystore` committed in private repo | Required so sideloaded APK updates across Codespace sessions keep the same signature and preserve user layout/permissions. Never use for public store distribution. |
 | **User-facing branding** | Working name **Lumen Home**, package `dev.orogin.lumenhome`, original assets only | Zero Vivo/OriginOS icons, fonts, wallpapers, or trademarks. Name/package can be adjusted before Phase 0 code if preferred. |
 | **Phase 0 perf overlay** | In-activity `PerfOverlayView` (no overlay permission yet) | Keeps Phase 0 minimal and zero-permission; optional cross-app toggle can attach to `SYSTEM_ALERT_WINDOW` when Phase 4 introduces overlay permission. |
