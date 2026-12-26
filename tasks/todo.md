@@ -4,7 +4,22 @@
 
 ---
 
-## Pre-Code Gate (Current)
+## Handoff Notes (2026-12-26)
+
+- **State**: Phase 0, version `0.1.1-phase0` (versionCode 2). Phase 1 NOT started.
+- **Changed**: overlay 0 FPS fix (`FrameStats` + test), frame colour thresholds, `UI_TOKENS.md` added and trimmed, GitHub Actions APK workflow.
+- **Workflow**: Codespace out of quota. Commit from Termux, push a `v*` tag, download the APK from Releases.
+- **Confirmed on device (0.1.0)**: APK installs, device info correct, test crash is logged and the report can be exported, overlay shows PSS 22.0M.
+- **Not verified**: 0.1.1 build, tests and lint (waiting for Actions); FPS readout; install over 0.1.0.
+
+### 0.1.1 checks
+- [ ] Actions run is green (tests, lint, assembleDebug)
+- [ ] Installs over 0.1.0 without uninstalling; old crash log still listed
+- [ ] Overlay shows about 60 FPS with mostly green bars while scrolling
+
+---
+
+## Pre-Code Gate
 
 - [x] Create `agent.md`
 - [x] Create `tasks/planning.md`

@@ -17,7 +17,10 @@ object Tokens {
     const val COLOR_BUDGET_LINE = 0x80FFFFFF.toInt()
 
     const val FRAME_BUDGET_TENTHS_MS = 166 // 16.6 ms (60 Hz)
-    const val FRAME_WARN_TENTHS_MS = 120   // 12.0 ms headroom warning
+
+    // Vsync intervals sit near 16.7 ms at 60 Hz, so colours allow for jitter.
+    const val FRAME_GOOD_MAX_TENTHS_MS = 175
+    const val FRAME_WARN_MAX_TENTHS_MS = 250
 
     fun dp(context: Context, value: Float): Float =
         TypedValue.applyDimension(

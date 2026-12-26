@@ -1,6 +1,13 @@
 # Agent Guide — Lumen Home (OriginOS 7-Inspired Launcher & UI Suite)
 
 > Read `agent.md`, `tasks/todo.md`, and `tasks/lessons.md` at the start of **every** session before making changes.
+> For any UI work also read `UI_TOKENS.md` (visual spec). This file overrides it on conflicts.
+
+## Current Environment (2026-12-26)
+
+- The Codespace is out of quota. The user runs git from **Termux** on the phone.
+- APKs are built and released by GitHub Actions (`.github/workflows/build.yml`) when a `v*` tag is pushed. This replaces the Codespace steps in section 7 for now.
+- The Redmi 9i runs a **32-bit** userspace (`armeabi-v7a`). Any native library must include that ABI.
 
 ## 1. Project Brief
 

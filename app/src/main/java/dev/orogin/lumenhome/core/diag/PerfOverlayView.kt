@@ -6,7 +6,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Debug
-import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.Choreographer
 import android.view.MotionEvent
@@ -75,19 +74,7 @@ class PerfOverlayView @JvmOverloads constructor(
     private val line1Buf = CharArray(48)
     private val line2Buf = CharArray(48)
 
-    private val frameSamplesTenths = IntArray(SAMPLE_COUNT)
-    private var sampleCursor = 0
-    private var sampleCount = 0
-
-    private var lastFrameNs = 0L
-    private var windowStartNs = 0L
-    private var windowFrames = 0
-    private var windowSumTenths = 0
-    private var windowMaxTenths = 0
-
-    private var fps = 0
-    private var avgTenths = 0
-    private var maxTenths = 0
+    private val stats = FrameStats(SAMPLE_COUNT)
 
     // Updated from background thread (primitives only, zero GC churn in onDraw).
     @Volatile private var pssMbTenths = 0
@@ -186,11 +173,7 @@ class PerfOverlayView @JvmOverloads constructor(
 
     private fun startMonitoring() {
         running = true
-        lastFrameNs = 0L
-        windowStartNs = SystemClock.elapsedRealtimeNanos()
-        windowFrames = 0
-        windowSumTenths = 0
-        windowMaxTenths = 0
+        stats.restart()
         Choreographer.getInstance().postFrameCallback(this)
         AppExecutors.removeMainCallbacks(memoryPollRunnable)
         memoryPollRunnable.run()
@@ -205,31 +188,7 @@ class PerfOverlayView @JvmOverloads constructor(
 
     override fun doFrame(frameTimeNanos: Long) {
         if (!running) return
-        if (lastFrameNs != 0L) {
-            val deltaNs = frameTimeNanos - lastFrameNs
-            if (deltaNs in 1L..2_000_000_000L) {
-                val tenths = ((deltaNs + 50_000L) / 100_000L).toInt()
-                frameSamplesTenths[sampleCursor] = tenths
-                sampleCursor = (sampleCursor + 1) % SAMPLE_COUNT
-                if (sampleCount < SAMPLE_COUNT) sampleCount++
-
-                windowFrames++
-                windowSumTenths += tenths
-                if (tenths > windowMaxTenths) windowMaxTenths = tenths
-            }
-        }
-        lastFrameNs = frameTimeNanos
-
-        val elapsedNs = frameTimeNanos - windowStartNs
-        if (elapsedNs >= STATS_WINDOW_NS && windowFrames > 0) {
-            fps = ((windowFrames * 1_000_000_000L + (elapsedNs / 2L)) / elapsedNs).toInt()
-            avgTenths = windowSumTenths / windowFrames
-            maxTenths = windowMaxTenths
-            windowStartNs = frameTimeNanos
-            windowFrames = 0
-            windowSumTenths = 0
-            windowMaxTenths = 0
-        }
+        stats.onFrame(frameTimeNanos)
 
         invalidate()
         Choreographer.getInstance().postFrameCallback(this)
@@ -261,17 +220,13 @@ class PerfOverlayView @JvmOverloads constructor(
 
         // Line 1: "60 FPS  16.2ms max 16.8"
         var len1 = 0
-        len1 = appendInt(line1Buf, len1, fps)
+        len1 = appendInt(line1Buf, len1, stats.fps)
         len1 = appendChars(line1Buf, len1, LABEL_FPS)
-        len1 = appendTenths(line1Buf, len1, avgTenths)
+        len1 = appendTenths(line1Buf, len1, stats.avgTenths)
         len1 = appendChars(line1Buf, len1, LABEL_MS_MAX)
-        len1 = appendTenths(line1Buf, len1, maxTenths)
+        len1 = appendTenths(line1Buf, len1, stats.maxTenths)
 
-        textPaint.color = when {
-            maxTenths > Tokens.FRAME_BUDGET_TENTHS_MS -> Tokens.COLOR_BAD
-            avgTenths > Tokens.FRAME_WARN_TENTHS_MS -> Tokens.COLOR_WARN
-            else -> Tokens.COLOR_GOOD
-        }
+        textPaint.color = frameColor(stats.maxTenths)
         val y1 = padV + text1BaselineOffset
         canvas.drawText(line1Buf, 0, len1, padH, y1, textPaint)
 
@@ -304,20 +259,21 @@ class PerfOverlayView @JvmOverloads constructor(
 
         val step = graphW / SAMPLE_COUNT.toFloat()
         val barGap = if (step > 2f) 0.8f else 0f
-        val startIdx = (sampleCursor - sampleCount + SAMPLE_COUNT) % SAMPLE_COUNT
-        for (i in 0 until sampleCount) {
-            val sample = frameSamplesTenths[(startIdx + i) % SAMPLE_COUNT]
+        for (i in 0 until stats.sampleCount) {
+            val sample = stats.sample(i)
             val clamped = if (sample > MAX_GRAPH_TENTHS_MS) MAX_GRAPH_TENTHS_MS else sample
             val barH = graphHeight * (clamped.toFloat() / MAX_GRAPH_TENTHS_MS.toFloat())
-            barPaint.color = when {
-                sample > Tokens.FRAME_BUDGET_TENTHS_MS -> Tokens.COLOR_BAD
-                sample > Tokens.FRAME_WARN_TENTHS_MS -> Tokens.COLOR_WARN
-                else -> Tokens.COLOR_GOOD
-            }
+            barPaint.color = frameColor(sample)
             val left = graphLeft + i * step
             val right = left + step - barGap
             canvas.drawRect(left, graphBottom - barH, right, graphBottom, barPaint)
         }
+    }
+
+    private fun frameColor(tenths: Int): Int = when {
+        tenths > Tokens.FRAME_WARN_MAX_TENTHS_MS -> Tokens.COLOR_BAD
+        tenths > Tokens.FRAME_GOOD_MAX_TENTHS_MS -> Tokens.COLOR_WARN
+        else -> Tokens.COLOR_GOOD
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -395,7 +351,6 @@ class PerfOverlayView @JvmOverloads constructor(
     private companion object {
         const val SAMPLE_COUNT = 60
         const val MAX_GRAPH_TENTHS_MS = 333 // 33.3 ms scale (half height = 16.6 ms)
-        const val STATS_WINDOW_NS = 500_000_000L // 0.5 s rollup
         const val MEMORY_POLL_INTERVAL_MS = 1_000L
         const val MB = 1024L * 1024L
 

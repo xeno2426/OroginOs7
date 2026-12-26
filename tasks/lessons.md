@@ -28,3 +28,21 @@
 - **Cause**: Play-focused lint rules expect newer `targetSdk`; Kotlin 2.0 migrated DSL configuration to `kotlin { compilerOptions { ... } }`.
 - **Fix**: Disabled `ExpiredTargetSdkVersion` in `app/build.gradle.kts` with an inline comment explaining the sideloaded Android 10 target, and migrated to `kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }`.
 - **Rule**: Keep `minSdk = 29` and `targetSdk = 29` with `ExpiredTargetSdkVersion` disabled, and use `compilerOptions` DSL in Gradle Kotlin scripts.
+
+### 2026-12-26 — Perf Overlay Stuck at 0 FPS
+- **Problem**: On Redmi 9i the overlay showed `0 FPS 0.0ms max 0.0` while memory values updated.
+- **Cause**: From code review: the stats window started from `SystemClock.elapsedRealtimeNanos()` (counts deep sleep) but was compared with `Choreographer` frame times (`System.nanoTime` base), so the elapsed time stayed negative.
+- **Fix**: Moved the math to `FrameStats`, which starts the window from the first frame timestamp. Added `FrameStatsTest`. Awaiting device confirmation.
+- **Rule**: Never mix clock bases. Keep timing math in pure Kotlin with unit tests.
+
+### 2026-12-26 — Frame Colours Wrong for Vsync Intervals
+- **Problem**: A steady 60Hz phone showed amber bars.
+- **Cause**: Thresholds (12.0 / 16.6 ms) were render-time budgets, but the overlay measures vsync intervals (about 16.7 ms).
+- **Fix**: Green up to 17.5 ms, amber up to 25 ms, red above.
+- **Rule**: Match thresholds to what is actually measured.
+
+### 2026-12-26 — Codespace Quota Exhausted
+- **Problem**: No Codespace available to build. The assistant's sandbox had no Android SDK, Kotlin compiler or network, so 0.1.1 was not compiled before delivery.
+- **Cause**: Codespace usage limit reached.
+- **Fix**: Added a GitHub Actions build and release workflow.
+- **Rule**: Do not mark tests, lint or build as passed until the Actions run is green.
