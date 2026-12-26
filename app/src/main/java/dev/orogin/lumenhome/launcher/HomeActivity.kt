@@ -16,7 +16,6 @@ import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextClock
 import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
@@ -30,17 +29,24 @@ import dev.orogin.lumenhome.core.diag.CrashLoopGuard
 import dev.orogin.lumenhome.core.diag.PerfOverlayHost
 
 class HomeActivity : Activity() {
-
+    private var board: HomeBoard? = null
     private var drawer: RecyclerView? = null
     private var appAdapter: AppAdapter? = null
     private var perf: PerfOverlayHost? = null
     private var launcherApps: LauncherApps? = null
     private var generation = 0
+    private var appsByKey: Map<String, AppEntry> = emptyMap()
     private val iconPx by lazy { (52 * resources.displayMetrics.density).toInt() }
+    private val layoutPrefs by lazy { getSharedPreferences("lumen_layout", MODE_PRIVATE) }
+    private val slots by lazy { SlotLayout(layoutPrefs.getString("slots", "").orEmpty()) }
 
     private val packageCallback = object : LauncherApps.Callback() {
         override fun onPackageAdded(p: String, u: UserHandle) = reload()
-        override fun onPackageRemoved(p: String, u: UserHandle) = reload()
+        override fun onPackageRemoved(p: String, u: UserHandle) {
+            slots.removePackage(p)
+            save()
+            reload()
+        }
         override fun onPackageChanged(p: String, u: UserHandle) = reload()
         override fun onPackagesAvailable(p: Array<out String>, u: UserHandle, r: Boolean) = reload()
         override fun onPackagesUnavailable(p: Array<out String>, u: UserHandle, r: Boolean) = reload()
@@ -49,7 +55,6 @@ class HomeActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = (application as LumenApp).prefsStore
-        // Recovery stays inside this activity: finishing a HOME activity would relaunch it.
         if (CrashLoopGuard.shouldEnterRecovery(prefs.readCrashTimestampsCsv(), System.currentTimeMillis())) {
             showRecovery()
         } else {
@@ -59,20 +64,16 @@ class HomeActivity : Activity() {
 
     private fun showHome() {
         val d = resources.displayMetrics.density
-        val clock = TextClock(this).apply {
-            textSize = 52f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-        }
+        val home = HomeBoard(
+            this, iconPx, ::launchApp,
+            { from, to -> slots.move(from, to); save() },
+            { slot -> slots.remove(slot); save() }
+        )
         val button = Button(this).apply {
             text = "Apps"
             setOnClickListener { openDrawer() }
         }
-        val home = FrameLayout(this).apply {
-            addView(clock, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = (72 * d).toInt() })
-            addView(button, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-                .apply { bottomMargin = (24 * d).toInt() })
-        }
+        home.addView(button, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
         val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
@@ -82,15 +83,16 @@ class HomeActivity : Activity() {
             override fun onLongPress(e: MotionEvent) = showMenu()
         })
         home.setOnTouchListener { _, event -> gestures.onTouchEvent(event) }
-
-        val adapterForList = AppAdapter(iconPx) { launchApp(it.component) }
+        val adapterForList = AppAdapter(iconPx, { launchApp(it.component) }, { addToHome(it) })
         val list = RecyclerView(this).apply {
             layoutManager = GridLayoutManager(this@HomeActivity, 4)
             adapter = adapterForList
             setHasFixedSize(true)
+            setPadding((8 * d).toInt(), 0, (8 * d).toInt(), 0)
             setBackgroundColor(getColor(R.color.bg_canvas))
             visibility = View.GONE
         }
+        board = home
         appAdapter = adapterForList
         drawer = list
         setContentView(FrameLayout(this).apply {
@@ -109,9 +111,28 @@ class HomeActivity : Activity() {
         AppExecutors.io.execute {
             val apps = loadApps(context, iconPx)
             AppExecutors.runOnMain {
-                if (current == generation && !isDestroyed) appAdapter?.apps = apps
+                if (current == generation && !isDestroyed) {
+                    appsByKey = apps.associateBy { it.component.flattenToString() }
+                    appAdapter?.apps = apps
+                    board?.bind(slots, appsByKey)
+                }
             }
         }
+    }
+
+    private fun save() {
+        layoutPrefs.edit().putString("slots", slots.encode()).apply()
+        board?.bind(slots, appsByKey)
+    }
+
+    private fun addToHome(app: AppEntry) {
+        val added = slots.add(app.component.flattenToString())
+        if (added) {
+            save()
+            closeDrawer()
+        }
+        val message = if (added) "Added to home" else "Already on home, or home is full"
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun openDrawer() {

@@ -30,7 +30,7 @@ fun loadApps(context: Context, iconPx: Int): List<AppEntry> {
     }.sortedBy { it.label.lowercase() }
 }
 
-class AppAdapter(private val iconPx: Int, private val onClick: (AppEntry) -> Unit) :
+class AppAdapter(private val iconPx: Int, private val onClick: (AppEntry) -> Unit, private val onLongClick: (AppEntry) -> Unit) :
     RecyclerView.Adapter<AppAdapter.Holder>() {
 
     var apps: List<AppEntry> = emptyList()
@@ -65,6 +65,11 @@ class AppAdapter(private val iconPx: Int, private val onClick: (AppEntry) -> Uni
         root.setOnClickListener {
             val i = holder.bindingAdapterPosition
             if (i != RecyclerView.NO_POSITION) onClick(apps[i])
+        }
+        root.setOnLongClickListener {
+            val i = holder.bindingAdapterPosition
+            if (i != RecyclerView.NO_POSITION) onLongClick(apps[i])
+            true
         }
         return holder
     }

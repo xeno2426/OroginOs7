@@ -305,3 +305,8 @@ Recovery screen lives inside HomeActivity to avoid a HOME relaunch loop.
 - [ ] Apps open; install/uninstall updates the list
 - [ ] 3 crashes within 60s show recovery; Change default launcher works
 Verified on device (1a): APK from CI installs, home screen and drawer load apps, recovery screen appears after 3 crashes.
+
+## Phase 1b (0.2.1-phase1b)
+Single page 4x5 grid, 4-slot dock, drag and drop, layout in SharedPreferences.
+- [ ] CI green
+- [ ] Add, move, dock, remove; layout survives reboot

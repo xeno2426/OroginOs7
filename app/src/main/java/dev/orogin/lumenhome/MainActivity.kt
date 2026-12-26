@@ -200,7 +200,7 @@ class MainActivity : Activity() {
             .setMessage(R.string.test_crash_confirm_msg)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.test_crash_confirm_ok) { _, _ ->
-                throw RuntimeException("Intentional Phase 0 diagnostic test crash")
+                throw RuntimeException("Intentional diagnostic test crash")
             }
             .show()
     }
