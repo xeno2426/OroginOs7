@@ -32,7 +32,7 @@
 ### 2026-12-26 — Perf Overlay Stuck at 0 FPS
 - **Problem**: On Redmi 9i the overlay showed `0 FPS 0.0ms max 0.0` while memory values updated.
 - **Cause**: From code review: the stats window started from `SystemClock.elapsedRealtimeNanos()` (counts deep sleep) but was compared with `Choreographer` frame times (`System.nanoTime` base), so the elapsed time stayed negative.
-- **Fix**: Moved the math to `FrameStats`, which starts the window from the first frame timestamp. Added `FrameStatsTest`. Awaiting device confirmation.
+- **Fix**: Moved the math to `FrameStats`, which starts the window from the first frame timestamp. Added `FrameStatsTest`. Confirmed on device: 61 FPS.
 - **Rule**: Never mix clock bases. Keep timing math in pure Kotlin with unit tests.
 
 ### 2026-12-26 — Frame Colours Wrong for Vsync Intervals
