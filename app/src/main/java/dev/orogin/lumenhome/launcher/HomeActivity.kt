@@ -69,11 +69,6 @@ class HomeActivity : Activity() {
             { from, to -> slots.move(from, to); save() },
             { slot -> slots.remove(slot); save() }
         )
-        val button = Button(this).apply {
-            text = "Apps"
-            setOnClickListener { openDrawer() }
-        }
-        home.addView(button, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
         val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
@@ -83,6 +78,7 @@ class HomeActivity : Activity() {
             override fun onLongPress(e: MotionEvent) = showMenu()
         })
         home.setOnTouchListener { _, event -> gestures.onTouchEvent(event) }
+        home.onSwipeUp = { openDrawer() }
         val adapterForList = AppAdapter(iconPx, { launchApp(it.component) }, { addToHome(it) })
         val list = RecyclerView(this).apply {
             layoutManager = GridLayoutManager(this@HomeActivity, 4)

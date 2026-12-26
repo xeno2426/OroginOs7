@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.text.TextUtils
 import android.view.DragEvent
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -22,6 +23,17 @@ class HomeBoard(
 ) : LinearLayout(context) {
 
     private val cells = arrayOfNulls<LinearLayout>(SlotLayout.SIZE)
+    var onSwipeUp: () -> Unit = {}
+    private var downY = 0f
+
+    // Icons consume touches, so catch upward swipes before they do.
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) downY = event.y
+        val swiped = event.actionMasked == MotionEvent.ACTION_MOVE &&
+            downY - event.y > 48 * resources.displayMetrics.density
+        if (swiped) onSwipeUp()
+        return swiped
+    }
 
     init {
         val d = resources.displayMetrics.density
