@@ -312,3 +312,9 @@ Single page 4x5 grid, 4-slot dock, drag and drop, layout in SharedPreferences.
 - [ ] Add, move, dock, remove; layout survives reboot
 - [ ] No Apps button; swipe up opens drawer, also when started on an icon
 Verified on device (1b): home grid, dock and swipe gestures work.
+
+## Phase 1c (0.2.3-phase1c)
+- [ ] CI green
+- [ ] Search filters; keyboard Go opens first result
+- [ ] Icons load after reboot
+- [ ] MIUI setup links open

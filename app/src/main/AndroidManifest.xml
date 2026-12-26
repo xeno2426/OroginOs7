@@ -37,6 +37,10 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".launcher.MiuiSetupActivity" android:exported="false" />
+
+        <activity android:name=".launcher.MiuiSetupActivity" android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

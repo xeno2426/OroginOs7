@@ -46,3 +46,9 @@
 - **Cause**: Codespace usage limit reached.
 - **Fix**: Added a GitHub Actions build and release workflow.
 - **Rule**: Do not mark tests, lint or build as passed until the Actions run is green.
+
+### 2026-12-26 - MIUI gesture warning did not apply
+- **Problem**: Plan expected MIUI 12 to disable gestures with a third-party launcher.
+- **Cause**: Assumed, not verified on this device.
+- **Fix**: Setup screen now reflects the device test.
+- **Rule**: Confirm MIUI behavior on the phone before documenting it as certain.

@@ -30,7 +30,7 @@ import dev.orogin.lumenhome.core.diag.PerfOverlayHost
 
 class HomeActivity : Activity() {
     private var board: HomeBoard? = null
-    private var drawer: RecyclerView? = null
+    private var drawer: DrawerView? = null
     private var appAdapter: AppAdapter? = null
     private var perf: PerfOverlayHost? = null
     private var launcherApps: LauncherApps? = null
@@ -90,11 +90,11 @@ class HomeActivity : Activity() {
         }
         board = home
         appAdapter = adapterForList
-        drawer = list
+        val panel = DrawerView(this, list, adapterForList) { launchApp(it.component) }; drawer = panel
         setContentView(FrameLayout(this).apply {
             fitsSystemWindows = true
             addView(home)
-            addView(list)
+            addView(panel)
         })
         perf = PerfOverlayHost(this)
         launcherApps = getSystemService(LauncherApps::class.java).also { it.registerCallback(packageCallback) }
@@ -109,7 +109,7 @@ class HomeActivity : Activity() {
             AppExecutors.runOnMain {
                 if (current == generation && !isDestroyed) {
                     appsByKey = apps.associateBy { it.component.flattenToString() }
-                    appAdapter?.apps = apps
+                    drawer?.apps = apps
                     board?.bind(slots, appsByKey)
                 }
             }
@@ -142,6 +142,7 @@ class HomeActivity : Activity() {
     }
 
     private fun closeDrawer() {
+        drawer?.reset()
         drawer?.animate()?.cancel()
         drawer?.visibility = View.GONE
     }
@@ -157,8 +158,8 @@ class HomeActivity : Activity() {
 
     private fun showMenu() {
         AlertDialog.Builder(this)
-            .setItems(arrayOf("Diagnostics", "Change default launcher")) { _, which ->
-                if (which == 0) startActivity(Intent(this, MainActivity::class.java)) else openHomeSettings()
+            .setItems(arrayOf("Diagnostics", "Change default launcher", "MIUI setup")) { _, which ->
+                when (which) { 0 -> startActivity(Intent(this, MainActivity::class.java)); 1 -> openHomeSettings(); else -> startActivity(Intent(this, MiuiSetupActivity::class.java)) }
             }
             .show()
     }

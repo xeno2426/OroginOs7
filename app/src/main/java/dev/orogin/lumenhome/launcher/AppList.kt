@@ -17,19 +17,6 @@ import androidx.recyclerview.widget.RecyclerView
 
 class AppEntry(val label: String, val component: ComponentName, val icon: Bitmap)
 
-/** Call off the main thread. */
-fun loadApps(context: Context, iconPx: Int): List<AppEntry> {
-    val pm = context.packageManager
-    val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    return pm.queryIntentActivities(query, 0).map {
-        AppEntry(
-            it.loadLabel(pm).toString(),
-            ComponentName(it.activityInfo.packageName, it.activityInfo.name),
-            it.loadIcon(pm).toBitmap(iconPx, iconPx)
-        )
-    }.sortedBy { it.label.lowercase() }
-}
-
 class AppAdapter(private val iconPx: Int, private val onClick: (AppEntry) -> Unit, private val onLongClick: (AppEntry) -> Unit) :
     RecyclerView.Adapter<AppAdapter.Holder>() {
 
