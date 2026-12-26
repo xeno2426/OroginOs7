@@ -56,7 +56,7 @@ See [tasks/planning.md](tasks/planning.md) for module responsibilities, permissi
 - `minSdk = 29`, `targetSdk = 29` (`compileSdk = 34` for modern stable AndroidX; strict API 29 runtime lint — never call API 30+ without guarding, and target Android 10 semantics).
 - **No root assumed**. Handle every denied or MIUI-revoked permission gracefully with clear UI states and re-entry links to settings.
 - **No Vivo/OriginOS IP**: Original vector icons, procedural/in-app wallpapers, system Roboto/sans-serif fonts, original copy and branding only. Do not copy Vivo icons, wallpapers, fonts, sounds, or trademarks.
-- **MIUI 12 Transparency**: Explicitly guide the user through Autostart, Battery Saver ("No restrictions"), Overlay, Notification Access, and Background Pop-up permissions. Flag MIUI 12 limitations honestly (e.g., third-party launcher gesture navigation restrictions, overlay cannot draw over the status bar, lock screen live wallpaper limits) instead of silently attempting brittle workarounds.
+- **MIUI 12 Transparency**: Introduce setup rows only when the manifest declares them — Phase 1 shows **only** Autostart, Battery saver ("No restrictions"), and the gesture navigation notice; Phase 4 adds Overlay, Background pop-up, and Notification access rows and tests. Flag MIUI 12 limitations honestly (e.g., third-party launcher gesture navigation restrictions, overlay cannot draw over the status bar, lock screen live wallpaper limits) instead of silently attempting brittle workarounds.
 
 ## 5. Performance Budgets (Redmi 9i — Helio G25 / PowerVR GE8320)
 
@@ -72,6 +72,7 @@ See [tasks/planning.md](tasks/planning.md) for module responsibilities, permissi
 ### Graphics Rules for PowerVR GE8320 & 720×1600
 - Downscale wallpaper **once** (e.g., ~180px wide preserving aspect ratio ≈ 180×400, ~288KB `ARGB_8888`).
 - Run pure-Kotlin integer StackBlur **off-thread** and cache by `(wallpaperVersion, blurRadius, scaleFactor)`.
+- Draw the wallpaper inside `HomeActivity` itself (Phase 2) using the same copied wallpaper image (or procedural default) and the exact same crop mapping as `GlassBlurCache` so blur crops always align; in Phase 6, when our live wallpaper is active, switch `HomeActivity` to a transparent window showing it.
 - Draw glass behind folders, drawer, and panels as **cropped regions** of the cached blurred bitmap + translucent tint + preallocated `1dp` gradient border. Never blur live per frame.
 - Avoid keeping full-resolution `ARGB_8888` wallpaper copies unnecessarily (720×1600 `ARGB_8888` ≈ 4.6MB each; `RGB_565` ≈ 2.3MB).
 
@@ -121,8 +122,10 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 2. **One phase at a time**: Work strictly on the single active phase. Do not start the next phase early.
 3. **Track progress**: Keep `tasks/todo.md` updated as tasks complete.
 4. **End of every phase**:
+   - Bump `versionCode` (monotonically increasing per release) and `versionName` (e.g., `0.1.0-phase0`, `0.2.0-phase1`, ...).
    - Complete a clean `./gradlew assembleDebug` (and relevant unit tests / lint).
-   - Provide the exact **APK path** (`app/build/outputs/apk/debug/app-debug.apk`).
+   - Upload `app/build/outputs/apk/debug/app-debug.apk` to a new GitHub Release in this repo using `gh release create <tag> ...` with a new tag (e.g., `v0.1.0-phase0`) and include the release/download link in the final message.
+   - Provide the exact **APK path** (`app/build/outputs/apk/debug/app-debug.apk`) and the **GitHub Release download link**.
    - Provide a concise **manual on-device test checklist** for Redmi 9i / MIUI 12.
    - Record any bugs/fixes/corrections in `tasks/lessons.md`.
    - **STOP** and wait for the user to reply before beginning the next phase.

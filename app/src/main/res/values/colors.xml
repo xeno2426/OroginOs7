@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_canvas">#0B101B</color>
+    <color name="bg_surface">#141C2E</color>
+    <color name="bg_surface_elevated">#1C2740</color>
+    <color name="border_subtle">#2DFFFFFF</color>
+    <color name="text_primary">#F2F6FF</color>
+    <color name="text_secondary">#A6B4CF</color>
+    <color name="text_muted">#7484A3</color>
+    <color name="accent">#5BC0FF</color>
+    <color name="accent_soft">#265BC0FF</color>
+    <color name="danger">#FF6B7A</color>
+    <color name="danger_soft">#29FF6B7A</color>
+    <color name="status_good">#4ADE9A</color>
+    <color name="status_warn">#F7C948</color>
+    <color name="icon_bg_start">#14233C</color>
+    <color name="icon_bg_end">#244970</color>
+</resources>
