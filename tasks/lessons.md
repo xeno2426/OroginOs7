@@ -52,3 +52,9 @@
 - **Cause**: Assumed, not verified on this device.
 - **Fix**: Setup screen now reflects the device test.
 - **Rule**: Confirm MIUI behavior on the phone before documenting it as certain.
+
+### 2026-12-26 - Duplicate activity broke lint
+- **Problem**: CI failed with DuplicateActivity.
+- **Cause**: MiuiSetupActivity was inserted into the manifest twice.
+- **Fix**: Removed both, added one.
+- **Rule**: Make patch commands safe to run twice.
