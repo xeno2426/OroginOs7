@@ -304,3 +304,4 @@ Recovery screen lives inside HomeActivity to avoid a HOME relaunch loop.
 - [ ] Set as default; Home button returns and closes drawer
 - [ ] Apps open; install/uninstall updates the list
 - [ ] 3 crashes within 60s show recovery; Change default launcher works
+Verified on device (1a): APK from CI installs, home screen and drawer load apps, recovery screen appears after 3 crashes.
