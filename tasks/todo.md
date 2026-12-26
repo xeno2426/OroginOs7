@@ -311,3 +311,4 @@ Single page 4x5 grid, 4-slot dock, drag and drop, layout in SharedPreferences.
 - [ ] CI green
 - [ ] Add, move, dock, remove; layout survives reboot
 - [ ] No Apps button; swipe up opens drawer, also when started on an icon
+Verified on device (1b): home grid, dock and swipe gestures work.
