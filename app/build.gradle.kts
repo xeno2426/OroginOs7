@@ -13,8 +13,8 @@ android {
         applicationId = "dev.orogin.lumenhome"
         minSdk = 29
         targetSdk = 29
-        versionCode = 2
-        versionName = "0.1.1-phase0"
+        versionCode = 3
+        versionName = "0.2.0-phase1a"
     }
 
     signingConfigs {
@@ -74,6 +74,7 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
     testImplementation("junit:junit:4.13.2")
 }
 

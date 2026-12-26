@@ -296,3 +296,11 @@
 - [ ] Reboot phone and verify launcher, layout, glass cache, cached weather, and (with Autostart on) Island/Control Center recover gracefully.
 - [ ] Revoke each optional permission once to verify zero crashes and clear MIUI setup recovery.
 - [ ] Check battery stats over a normal day for abnormal background drain from Lumen Home.
+
+## Phase 1a (0.2.0-phase1a, versionCode 3)
+Phase 1 split (user approved): 1a home, drawer, recovery; 1b grid, dock, drag and drop, saved layout; 1c search, icon cache, MIUI setup.
+Recovery screen lives inside HomeActivity to avoid a HOME relaunch loop.
+- [ ] CI green
+- [ ] Set as default; Home button returns and closes drawer
+- [ ] Apps open; install/uninstall updates the list
+- [ ] 3 crashes within 60s show recovery; Change default launcher works
