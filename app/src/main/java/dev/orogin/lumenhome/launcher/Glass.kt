@@ -120,8 +120,13 @@ class GlassDrawable(
             sheen.shader = LinearGradient(
                 0f, rect.top, 0f, rect.bottom, sheenTop, sheenBottom, Shader.TileMode.CLAMP
             )
+            val endX = if (strokeRect.width() > strokeRect.height() * 1.6f) {
+                strokeRect.left + strokeRect.height() * 1.2f
+            } else {
+                strokeRect.right
+            }
             stroke.shader = LinearGradient(
-                strokeRect.left, strokeRect.top, strokeRect.right, strokeRect.bottom,
+                strokeRect.left, strokeRect.top, endX, strokeRect.bottom,
                 rimColors, rimStops, Shader.TileMode.CLAMP
             )
         }

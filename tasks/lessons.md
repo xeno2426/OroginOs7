@@ -100,3 +100,9 @@
 - **Cause**: Spec describes general API 29 options without project constraints.
 - **Fix**: Kept cached 3-pass box blur and wallpaper copy, upgraded `GlassDrawable` with preallocated 3-stop rim + vertical inner sheen (zero draw allocations), rendered `AdaptiveIconDrawable` layers separately at `108/72` inset bounds masked to a continuous squircle off-thread, placed legacy icons centered on a squircle plate, and bumped the icon disk cache key with `_sq1`.
 - **Rule**: `guide.md` and `agent.md` always override visual specs; bump icon cache keys whenever changing icon rendering.
+
+### 2026-12-27 - Circular Icons Inside Squircle Plate & Barely Visible Dock Rim
+- **Problem**: On Redmi 9i / MIUI 12, app icons appeared as circles sitting inside the squircle plate, and the dock rim was barely visible against dark wallpapers.
+- **Cause**: (1) `ResolveInfo.loadIcon(pm)` can return MIUI's pre-masked circular bitmap instead of the raw `AdaptiveIconDrawable`, which then hit the legacy `0.74f` plate branch. (2) In `GlassDrawable`, a corner-to-corner diagonal `LinearGradient` on a wide `4.3:1` dock capsule placed the `0x08FFFFFF` (3%) mid-stop right across the middle of both top and bottom edges, fading >80% of the rim out on dark wallpapers.
+- **Fix**: Loaded `ActivityInfo.getIconResource()` at `DisplayMetrics.DENSITY_XXHIGH` with safe fallback to `loadIcon(pm)`, added pure-Kotlin `analyzeIconPixels()` (full-bleed `MaskOnly`, solid-edge `SolidFill`, multi-color circle `ScaleToCover`, floating glyph `Plate`), bumped cache key to `_sq2`, and in `GlassDrawable` tightened diagonal gradient `endX` on wide bars (`width > height * 1.6f`) while lifting dock rim stops to `0x73 / 0x24 / 0x40` at `1.4dp`.
+- **Rule**: Bypass launcher/theme icon wrappers by reading raw `iconResource` first with fallback, analyze legacy circular bitmaps in pure Kotlin with unit tests, and account for aspect ratio when projecting diagonal gradients onto wide capsules.

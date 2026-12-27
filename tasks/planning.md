@@ -130,7 +130,7 @@ Cannot all be programmatically read accurately on MIUI 12 without hidden APIs â€
 | **Debug keystore** | Fixed `keystore/debug.keystore` committed in private repo | Required so sideloaded APK updates across Codespace sessions keep the same signature and preserve user layout/permissions. Never use for public store distribution. |
 | **User-facing branding** | Working name **Lumen Home**, package `dev.orogin.lumenhome`, original assets only | Zero Vivo/OriginOS icons, fonts, wallpapers, or trademarks. Name/package can be adjusted before Phase 0 code if preferred. |
 | **Phase 0 perf overlay** | In-activity `PerfOverlayView` (no overlay permission yet) | Keeps Phase 0 minimal and zero-permission; optional cross-app toggle can attach to `SYSTEM_ALERT_WINDOW` when Phase 4 introduces overlay permission. |
-## 5. Current Implementation (0.4.4-phase3) - overrides sections 1-4 where they differ
+## 5. Current Implementation (0.4.5-phase3) - overrides sections 1-4 where they differ
 
 Package `launcher/`:
 - HomeActivity: home, drawer, menus, widget menu, wallpaper/photo pickers (`pending_photo_id` saved with `commit()` due to `stateNotNeeded="true"`), legacy photo migration, recovery screen
@@ -139,9 +139,9 @@ Package `launcher/`:
 - HomeBoard.kt: appItem (drop shadow `4f, 0f, 2f, #99000000`), FolderView
 - Cards.kt, Widgets.kt: restyled clock (`tnum`, medium, tighter tracking, shadow), battery ring (charging green / <=20% amber / white, `tnum`, caption on large cards), Open-Meteo weather (`tnum` bold temp, muted subtitle), photo cards (`filesDir/photo_<id>.jpg`)
 - DrawerView.kt, AppList.kt: Apps/Widgets tabs, search field, 2-column live card preview gallery (`PreviewBox` intercepts child touches; previews cleared on Apps tab / after drag starts)
-- AppLoader.kt: app query, off-thread squircle masking (`AdaptiveIconDrawable` layers + legacy squircle plate), PNG icon cache (`_sq1` key), search ranking
+- AppLoader.kt: app query, raw `iconResource` loader at xxhdpi with fallback, off-thread squircle masking (`AdaptiveIconDrawable` layers + `analyzeIconPixels` solid fill / scale-to-cover / plate), PNG icon cache (`_sq2` key), search ranking
 - SlotLayout.kt: slots 0-19 grid (4x5), 20-23 dock; folders joined by '|', max 9; cards `#type#w#h` or `#photo#w#h#id`
-- Glass.kt: wallpaper copy, three-pass box blur (no RenderScript), `GlassDrawable` with 3-stop diagonal rim and vertical inner sheen (zero allocations in `draw`)
+- Glass.kt: wallpaper copy, three-pass box blur (no RenderScript), `GlassDrawable` with aspect-aware 3-stop diagonal rim and vertical inner sheen (zero allocations in `draw`)
 - MiuiSetupActivity: Autostart and battery links
 
 Decisions:

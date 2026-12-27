@@ -1,7 +1,7 @@
 # Roadmap & Checklist - Lumen Home
 
-## Status (2026-12-27): 0.4.4-phase3, versionCode 14
-Phases 0, 1, 2, Task 1 (widget resize), and Task 2 (drawer Apps/Widgets gallery) confirmed on Redmi 9i. Photo card IDs + Task 3 (Liquid Glass, squircle icons, restyled cards) awaiting Redmi 9i confirmation.
+## Status (2026-12-27): 0.4.5-phase3, versionCode 15
+Phases 0–3 (resize, drawer gallery, two independent photo cards, Liquid Glass cards/typography) confirmed on Redmi 9i. Icon fill fix (`_sq2`) and dock rim contrast fix ready for release; next planned task is Phase 4 Island.
 Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 
 ### Done and seen working on device
@@ -12,6 +12,7 @@ Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 - [x] Drag from drawer to home (0.3.2)
 - [x] Widget resize outline, handles, and drag-after-long-press (0.4.2)
 - [x] Drawer Apps/Widgets tabs and live card gallery drag-and-drop (0.4.3)
+- [x] Task 3 card restyle/glass and two independent photo cards (0.4.4)
 
 ### Not yet verified
 - [x] Layout and wallpaper survive a reboot
@@ -214,5 +215,9 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 - [x] Confirmed on Redmi 9i (Task 2)
 
 ## 0.4.4-phase3
-- [ ] CI green (`v0.4.4-phase3`)
-- [ ] Awaiting Redmi 9i confirmation: independent photo cards, legacy photo migration, picker survives kill/cancel, file deleted on remove, Liquid Glass 3-stop rim/sheen/dock tint, label shadow, squircle adaptive & legacy-plate icons, folder padding, restyled clock/battery/weather cards (user sizes preserved)
+- [x] CI green (`v0.4.4-phase3`)
+- [x] Confirmed on Redmi 9i (Task 3 look + two independent photo cards)
+
+## 0.4.5-phase3
+- [ ] CI green (`v0.4.5-phase3`)
+- [ ] Awaiting Redmi 9i confirmation: icons fill squircle across drawer/home/dock/folders (adaptive layers + solid-edge fill + scale-to-cover), dock rim clearly visible on dark wallpaper, update keeps saved layout/photos

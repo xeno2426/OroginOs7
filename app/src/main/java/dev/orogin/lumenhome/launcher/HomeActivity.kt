@@ -219,13 +219,15 @@ class HomeActivity : Activity() {
                     board?.dock?.let {
                         it.background = GlassDrawable(it, blur, Glass.SCALE, 28 * d, 0x1FFFFFFF, true,
                             sheenTop = 0x1AFFFFFF, sheenBottom = 0x05FFFFFF,
-                            rimStart = 0x50FFFFFF, rimMid = 0x08FFFFFF, rimEnd = 0x22FFFFFF)
+                            rimStart = 0x73FFFFFF, rimMid = 0x24FFFFFF, rimEnd = 0x40FFFFFF,
+                            borderWidthDp = 1.4f)
                     }
                     drawer?.let { it.background = GlassDrawable(it, blur, Glass.SCALE, 0f, 0x99000000.toInt(), false) }
                     drawer?.search?.let {
                         it.background = GlassDrawable(it, blur, Glass.SCALE, 20 * d, 0x1FFFFFFF, true,
                             sheenTop = 0x1AFFFFFF, sheenBottom = 0x05FFFFFF,
-                            rimStart = 0x50FFFFFF, rimMid = 0x08FFFFFF, rimEnd = 0x22FFFFFF)
+                            rimStart = 0x66FFFFFF, rimMid = 0x20FFFFFF, rimEnd = 0x38FFFFFF,
+                            borderWidthDp = 1.3f)
                     }
                     folder?.panel?.let {
                         it.background = GlassDrawable(it, blur, Glass.SCALE, 26 * d, 0x1FFFFFFF, true,

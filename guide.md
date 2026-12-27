@@ -10,12 +10,13 @@ Kotlin, Android Views and Canvas. No Compose, WebView, AppWidgetHost or RenderSc
 Target: Redmi 9i, Android 10, MIUI 12, 32-bit armeabi-v7a, 720x1600, not rooted.
 minSdk 29, targetSdk 29. Original assets and names only.
 
-## State: 0.4.4-phase3 (versionCode 14)
+## State: 0.4.5-phase3 (versionCode 15)
 Seen working on device: home, drawer, search, swipe up, crash recovery, grid, dock,
 folders, drag from drawer, wallpaper, glass, reboot persistence,
 clock/battery/weather cards, widget resize outline and drag-after-long-press (0.4.2),
-drawer Apps/Widgets tabs and widget gallery drag-and-drop (0.4.3).
-Not verified on device: per-photo card IDs & migration, Liquid Glass rim/sheen/dock tint, label shadow, squircle icons & folder padding, restyled clock/battery/weather cards.
+drawer Apps/Widgets tabs and widget gallery drag-and-drop (0.4.3),
+Task 3 look and two independent photo cards (0.4.4).
+Not verified on device: raw xxhdpi squircle icon filling (solid fill / scale-to-cover, `_sq2` cache) and stronger dock rim on dark wallpapers.
 
 ## Code map (app/src/main/java/dev/orogin/lumenhome/launcher)
 - HomeActivity: home, drawer, menus, image pickers (`pending_photo_id` in prefs), legacy photo migration, recovery screen
@@ -23,7 +24,7 @@ Not verified on device: per-photo card IDs & migration, Liquid Glass rim/sheen/d
 - Resize.kt: ResizeFrame
 - HomeBoard.kt: appItem (label shadow), FolderView
 - Cards.kt, Widgets.kt: restyled cards, per-card photo file helper, Open-Meteo weather
-- DrawerView, AppList.kt, AppLoader.kt: drawer Apps/Widgets tabs, search, live card gallery, adapter, squircle icon rendering & `_sq1` cache
+- DrawerView, AppList.kt, AppLoader.kt: drawer Apps/Widgets tabs, search, live card gallery, adapter, raw xxhdpi squircle icon loader & `_sq2` cache
 - SlotLayout.kt: layout model; Glass.kt: wallpaper, cached box blur, 3-stop rim & inner sheen GlassDrawable
 
 ## Data (do not break existing saves)
