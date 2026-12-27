@@ -12,7 +12,8 @@ import android.os.Looper
 /** Tracks active media sessions via MediaSessionManager without reading notification content. */
 class MediaTracker(
     private val context: Context,
-    private val onChanged: (MediaState?) -> Unit
+    private val onChanged: (MediaState?) -> Unit,
+    private val onReason: (String) -> Unit = {}
 ) : MediaStateProvider {
     private val appContext = context.applicationContext
     private val handler = Handler(Looper.getMainLooper())
@@ -20,13 +21,29 @@ class MediaTracker(
     private var manager: MediaSessionManager? = null
     private var activeController: MediaController? = null
     private var started = false
+    private var rescanning = false
+    private var pendingStopReason: String? = null
 
     override var current: MediaState? = null
         private set
 
+    private val stopGrace = Runnable {
+        val reason = pendingStopReason ?: "media_stopped"
+        pendingStopReason = null
+        if (started) {
+            // One last active-session check before hiding in case a session handoff completed.
+            if (!tryAttachBestSession()) {
+                publish(null, reason)
+            }
+        }
+    }
+
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
-        runCatching { selectController(controllers) }
-            .onFailure { publish(null) }
+        runCatching { selectController(controllers, "sessions_empty") }
+            .onFailure {
+                cancelGrace()
+                publish(null, "media_err:${it.javaClass.simpleName}")
+            }
     }
 
     private val controllerCallback = object : MediaController.Callback() {
@@ -48,7 +65,7 @@ class MediaTracker(
             refreshSessions()
         }.onFailure {
             stop()
-            publish(null)
+            publish(null, "media_start_err:${it.javaClass.simpleName}")
         }
     }
 
@@ -56,33 +73,62 @@ class MediaTracker(
         if (!started) return
         runCatching {
             val controllers = manager?.getActiveSessions(listenerComponent)
-            selectController(controllers)
+            selectController(controllers, "sessions_empty")
         }.onFailure {
+            cancelGrace()
             detachController()
-            publish(null)
+            publish(null, "media_err:${it.javaClass.simpleName}")
         }
     }
 
     override fun stop() {
         started = false
+        cancelGrace()
         detachController()
         runCatching { manager?.removeOnActiveSessionsChangedListener(sessionsListener) }
         manager = null
     }
 
-    private fun selectController(controllers: List<MediaController>?) {
-        val list = controllers.orEmpty()
-        val chosen = list.firstOrNull { isPlayingState(it.playbackState?.state) }
-            ?: list.firstOrNull { isActiveState(it.playbackState?.state) }
-        if (chosen?.sessionToken != activeController?.sessionToken) {
+    private fun tryAttachBestSession(): Boolean {
+        if (rescanning || !started) return false
+        rescanning = true
+        return try {
+            val controllers = runCatching { manager?.getActiveSessions(listenerComponent) }.getOrNull().orEmpty()
+            val chosen = pickBest(controllers)
+            if (chosen != null) {
+                if (chosen.sessionToken != activeController?.sessionToken) {
+                    detachController()
+                    activeController = chosen
+                    runCatching { chosen.registerCallback(controllerCallback, handler) }
+                }
+                refreshFromActive()
+                current != null
+            } else {
+                false
+            }
+        } finally {
+            rescanning = false
+        }
+    }
+
+    private fun selectController(controllers: List<MediaController>?, emptyReason: String) {
+        val chosen = pickBest(controllers.orEmpty())
+        if (chosen == null) {
+            handleInactive(emptyReason)
+            return
+        }
+        cancelGrace()
+        if (chosen.sessionToken != activeController?.sessionToken) {
             detachController()
             activeController = chosen
-            chosen?.let {
-                runCatching { it.registerCallback(controllerCallback, handler) }
-            }
+            runCatching { chosen.registerCallback(controllerCallback, handler) }
         }
         refreshFromActive()
     }
+
+    private fun pickBest(list: List<MediaController>): MediaController? =
+        list.firstOrNull { IslandMath.isPlayingPlaybackState(runCatching { it.playbackState?.state }.getOrNull()) }
+            ?: list.firstOrNull { IslandMath.isActivePlaybackState(runCatching { it.playbackState?.state }.getOrNull()) }
 
     private fun detachController() {
         activeController?.let { controller ->
@@ -94,19 +140,21 @@ class MediaTracker(
     private fun refreshFromActive() {
         val controller = activeController
         if (controller == null) {
-            publish(null)
+            handleInactive("controller_null")
             return
         }
         val state = runCatching { controller.playbackState?.state }.getOrNull()
-        if (!isActiveState(state)) {
-            publish(null)
+        if (!IslandMath.isActivePlaybackState(state)) {
+            if (!rescanning && tryAttachBestSession()) return
+            handleInactive("media_state:${state ?: "null"}")
             return
         }
         val pkg = runCatching { controller.packageName }.getOrNull().orEmpty()
         if (pkg.isEmpty()) {
-            publish(null)
+            handleInactive("pkg_empty")
             return
         }
+        cancelGrace()
         val meta = runCatching { controller.metadata }.getOrNull()
         val rawTitle = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
@@ -115,11 +163,31 @@ class MediaTracker(
         val next = MediaState(
             packageName = pkg,
             title = title,
-            isPlaying = isPlayingState(state),
+            isPlaying = IslandMath.isPlayingPlaybackState(state),
             trackKey = "$pkg|$title",
             sessionActivity = sessionActivity
         )
-        publish(next)
+        publish(next, null)
+    }
+
+    private fun handleInactive(reason: String) {
+        if (current?.isPlaying == true) {
+            if (pendingStopReason == null) {
+                pendingStopReason = reason
+                handler.postDelayed(stopGrace, STOP_GRACE_MS)
+            } else {
+                pendingStopReason = reason
+            }
+            return
+        }
+        cancelGrace()
+        detachController()
+        publish(null, reason)
+    }
+
+    private fun cancelGrace() {
+        pendingStopReason = null
+        handler.removeCallbacks(stopGrace)
     }
 
     private fun appLabel(pkg: String): String = runCatching {
@@ -127,7 +195,8 @@ class MediaTracker(
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
     }.getOrDefault("Media")
 
-    private fun publish(next: MediaState?) {
+    private fun publish(next: MediaState?, reason: String?) {
+        if (next == null && reason != null) onReason(reason)
         if (current?.packageName == next?.packageName &&
             current?.title == next?.title &&
             current?.isPlaying == next?.isPlaying &&
@@ -138,9 +207,7 @@ class MediaTracker(
         onChanged(next)
     }
 
-    private fun isPlayingState(state: Int?): Boolean =
-        state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING
-
-    private fun isActiveState(state: Int?): Boolean =
-        isPlayingState(state) || state == PlaybackState.STATE_PAUSED || state == PlaybackState.STATE_CONNECTING
+    companion object {
+        private const val STOP_GRACE_MS = 1_500L
+    }
 }

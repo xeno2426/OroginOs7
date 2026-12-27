@@ -22,6 +22,19 @@ class IslandMathTest {
     }
 
     @Test
+    fun playbackStateClassificationHandlesTransientStates() {
+        assertTrue(IslandMath.isPlayingPlaybackState(3)) // PLAYING
+        assertTrue(IslandMath.isPlayingPlaybackState(6)) // BUFFERING
+        assertTrue(IslandMath.isPlayingPlaybackState(8)) // CONNECTING
+        assertTrue(IslandMath.isPlayingPlaybackState(10)) // SKIPPING_TO_NEXT
+        assertFalse(IslandMath.isPlayingPlaybackState(2)) // PAUSED
+        assertTrue(IslandMath.isActivePlaybackState(2)) // PAUSED
+        assertFalse(IslandMath.isActivePlaybackState(1)) // STOPPED
+        assertFalse(IslandMath.isActivePlaybackState(0)) // NONE
+        assertFalse(IslandMath.isActivePlaybackState(null))
+    }
+
+    @Test
     fun pauseExpiresAfterThirtySeconds() {
         assertFalse(IslandMath.isPauseExpired(isPlaying = true, pausedAtMs = 0L, nowMs = 99_000L))
         assertFalse(IslandMath.isPauseExpired(isPlaying = false, pausedAtMs = null, nowMs = 99_000L))
@@ -58,7 +71,54 @@ class IslandMathTest {
         assertTrue(show(currentKey = "app|next", dismissedKey = "app|song"))
         assertTrue(show(playing = false, pausedAtMs = 1_000L, nowMs = 20_000L))
         assertFalse(show(playing = false, pausedAtMs = 1_000L, nowMs = 31_000L))
-        // Unlock resets pausedAtMs to nowMs so paused pill reappears.
         assertTrue(show(playing = false, pausedAtMs = 50_000L, nowMs = 50_000L))
+    }
+
+    @Test
+    fun shouldShowPullHandleHonorsTenMinutePauseLimit() {
+        fun showHandle(
+            enabled: Boolean = true,
+            hasOverlay: Boolean = true,
+            hasNotif: Boolean = true,
+            screenOn: Boolean = true,
+            landscape: Boolean = false,
+            hasMedia: Boolean = true,
+            isPillShown: Boolean = false,
+            playing: Boolean = false,
+            pauseSinceMs: Long? = 1_000L,
+            nowMs: Long = 60_000L
+        ) = IslandMath.shouldShowPullHandle(
+            enabled, hasOverlay, hasNotif, screenOn, landscape,
+            hasMedia, isPillShown, playing, pauseSinceMs, nowMs
+        )
+
+        assertTrue(showHandle())
+        assertTrue(showHandle(playing = true, pauseSinceMs = null)) // dismissed while playing
+        assertFalse(showHandle(isPillShown = true))
+        assertFalse(showHandle(hasMedia = false))
+        assertFalse(showHandle(landscape = true))
+        assertFalse(showHandle(screenOn = false))
+        assertFalse(showHandle(enabled = false))
+        assertFalse(showHandle(hasOverlay = false))
+        assertFalse(showHandle(hasNotif = false))
+        assertTrue(showHandle(pauseSinceMs = 1_000L, nowMs = 600_999L))
+        assertFalse(showHandle(pauseSinceMs = 1_000L, nowMs = 601_000L))
+    }
+
+    @Test
+    fun recordHideReasonKeepsLastFiveAndCollapsesConsecutive() {
+        var log = ""
+        log = IslandMath.recordHideReason(log, "10:00:01", "r1")
+        log = IslandMath.recordHideReason(log, "10:00:02", "r1")
+        assertEquals("10:00:02 r1", log)
+        log = IslandMath.recordHideReason(log, "10:00:03", "r2")
+        log = IslandMath.recordHideReason(log, "10:00:04", "r3")
+        log = IslandMath.recordHideReason(log, "10:00:05", "r4")
+        log = IslandMath.recordHideReason(log, "10:00:06", "r5")
+        log = IslandMath.recordHideReason(log, "10:00:07", "r6")
+        assertEquals(
+            "10:00:07 r6\n10:00:06 r5\n10:00:05 r4\n10:00:04 r3\n10:00:03 r2",
+            log
+        )
     }
 }

@@ -21,6 +21,7 @@ class MiuiSetupActivity : Activity() {
     private var islandToggle: Button? = null
     private var overlayStatus: TextView? = null
     private var notifStatus: TextView? = null
+    private var hideReasonsText: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -91,6 +92,8 @@ class MiuiSetupActivity : Activity() {
             details
         )
 
+        hideReasonsText = note("")
+
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
             addView(page)
@@ -117,6 +120,8 @@ class MiuiSetupActivity : Activity() {
         overlayStatus?.text = "Display over other apps: " + if (hasOverlay) "Granted" else "Not granted"
         notifStatus?.text = "Notification access: " + (if (hasNotif) "Granted" else "Not granted") +
             ". Used only for media sessions; no notification content is read, stored, or logged."
+        val reasons = IslandPrefs.hideReasons(this).ifBlank { "none yet" }
+        hideReasonsText?.text = "Last Island hide reasons (max 5):\n$reasons"
     }
 
     private fun openFirst(intents: Array<out Intent>) {

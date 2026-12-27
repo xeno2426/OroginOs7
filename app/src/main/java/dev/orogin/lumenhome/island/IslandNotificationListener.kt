@@ -13,7 +13,10 @@ class IslandNotificationListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
-        runCatching { IslandOverlayService.syncState(this) }
+        runCatching {
+            IslandPrefs.addHideReason(this, "listener_disconnected")
+            IslandOverlayService.syncState(this)
+        }
         super.onListenerDisconnected()
     }
 }

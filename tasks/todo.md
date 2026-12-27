@@ -1,7 +1,7 @@
 # Roadmap & Checklist - Lumen Home
 
-## Status (2026-12-27): 0.5.0-phase4, versionCode 16
-Phases 0–3 confirmed on Redmi 9i (dock rim & 6dp gap pending). Phase 4 Step 1 (Island compact media pill + permission setup) implemented; awaiting Redmi 9i test before Step 2 (expanded card + art glow).
+## Status (2026-12-27): 0.5.1-phase4, versionCode 17
+Phases 0–3 confirmed on Redmi 9i (dock rim & 6dp gap pending). Phase 4 Step 1 (`0.5.0-phase4`) works on device except pill appeared ~1s with Spotify; Step A (`0.5.1-phase4`) addresses media tracking, adds last-5 hide reasons, pull strip (10m pause expiry), and `HomeActivity.onResume` syncState. Step B (expanded card + art glow) waits for Step A confirmation.
 Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 
 ### Done and seen working on device
@@ -225,5 +225,10 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 - [ ] Not yet confirmed on Redmi 9i: dock rim on dark wallpaper, 6dp icon-to-label gap polish (included in `0.5.0-phase4`)
 
 ## 0.5.0-phase4 (Island Step 1)
-- [ ] CI green (`v0.5.0-phase4`)
-- [ ] Awaiting Redmi 9i confirmation: 6dp icon/label gap (drawer, home, folders), dock rim on dark wallpaper, MIUI setup Island toggle + overlay/background pop-up/notification access rows (privacy note shown), compact media pill below status bar & cutout, tap opens app, swipe dismisses, landscape removes window, auto-hides ~30s after pause and re-shows on resume or unlock, no crash if permissions denied/revoked, crash-loop disables Island
+- [x] CI green (`v0.5.0-phase4`)
+- [x] Basic Island works on Redmi 9i (reported bug: pill appeared ~1s with Spotify, addressed in `0.5.1-phase4`)
+- [ ] Not yet confirmed on Redmi 9i: 6dp icon/label gap (drawer, home, folders), dock rim on dark wallpaper
+
+## 0.5.1-phase4 (Island Step A)
+- [ ] CI green (`v0.5.1-phase4`)
+- [ ] Awaiting Redmi 9i confirmation: Spotify pill stays visible while playing (and across next/prev, lock/unlock, app switching), last 5 hide reasons with times shown in MIUI setup, swipe-down on invisible `120x24dp` strip below camera restores hidden pill, pull strip removed after 10 min paused and restored on resume, pill and strip removed in landscape/screen off/no media, `HomeActivity.onResume` syncState restores service if stopped (skipped in recovery)

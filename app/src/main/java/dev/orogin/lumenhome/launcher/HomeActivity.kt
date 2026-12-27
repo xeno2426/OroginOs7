@@ -289,16 +289,20 @@ class HomeActivity : Activity() {
         override fun onPackagesUnavailable(p: Array<out String>, u: UserHandle, r: Boolean) = reload()
     }
 
+    private var inRecovery = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = (application as LumenApp).prefsStore
         if (CrashLoopGuard.shouldEnterRecovery(prefs.readCrashTimestampsCsv(), System.currentTimeMillis())) {
+            inRecovery = true
             runCatching {
                 dev.orogin.lumenhome.island.IslandPrefs.setEnabled(this, false)
                 dev.orogin.lumenhome.island.IslandOverlayService.stop(this)
             }
             showRecovery()
         } else {
+            inRecovery = false
             showHome()
             runCatching { dev.orogin.lumenhome.island.IslandOverlayService.syncState(this) }
         }
@@ -447,6 +451,9 @@ class HomeActivity : Activity() {
     override fun onResume() {
         super.onResume()
         perf?.syncWithPreference(true)
+        if (!inRecovery) {
+            runCatching { dev.orogin.lumenhome.island.IslandOverlayService.syncState(this) }
+        }
     }
 
     override fun onPause() {

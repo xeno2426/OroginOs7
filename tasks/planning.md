@@ -130,10 +130,10 @@ Cannot all be programmatically read accurately on MIUI 12 without hidden APIs â€
 | **Debug keystore** | Fixed `keystore/debug.keystore` committed in private repo | Required so sideloaded APK updates across Codespace sessions keep the same signature and preserve user layout/permissions. Never use for public store distribution. |
 | **User-facing branding** | Working name **Lumen Home**, package `dev.orogin.lumenhome`, original assets only | Zero Vivo/OriginOS icons, fonts, wallpapers, or trademarks. Name/package can be adjusted before Phase 0 code if preferred. |
 | **Phase 0 perf overlay** | In-activity `PerfOverlayView` (no overlay permission yet) | Keeps Phase 0 minimal and zero-permission; optional cross-app toggle can attach to `SYSTEM_ALERT_WINDOW` when Phase 4 introduces overlay permission. |
-## 5. Current Implementation (0.5.0-phase4) - overrides sections 1-4 where they differ
+## 5. Current Implementation (0.5.1-phase4) - overrides sections 1-4 where they differ
 
 Package `launcher/`:
-- HomeActivity: home, drawer, menus, widget menu, wallpaper/photo pickers (`pending_photo_id` saved with `commit()` due to `stateNotNeeded="true"`), legacy photo migration, recovery screen (disables/stops Island on crash-loop)
+- HomeActivity: home, drawer, menus, widget menu, wallpaper/photo pickers (`pending_photo_id` saved with `commit()` due to `stateNotNeeded="true"`), legacy photo migration, recovery screen (disables/stops Island on crash-loop), `onResume` Island `syncState` (skipped when `inRecovery`)
 - Board.kt: Grid, HomeBoard (drag/drop for apps/cards/new widgets, swipe up, card long-press resize / move-past-slop drag, squircle glass folder icon)
 - Resize.kt: ResizeFrame (4 diamond edge handles, cell snap, min 2x1, no overlap, ACTION_CANCEL revert)
 - HomeBoard.kt: appItem (drop shadow `4f, 0f, 2f, #99000000`, 6dp gap), FolderView
@@ -142,15 +142,15 @@ Package `launcher/`:
 - AppLoader.kt: app query, raw `iconResource` loader at xxhdpi with fallback, off-thread squircle masking (`AdaptiveIconDrawable` layers + `analyzeIconPixels` solid fill / scale-to-cover / plate), PNG icon cache (`_sq2` key), search ranking
 - SlotLayout.kt: slots 0-19 grid (4x5), 20-23 dock; folders joined by '|', max 9; cards `#type#w#h` or `#photo#w#h#id`
 - Glass.kt: wallpaper copy, three-pass box blur (no RenderScript), `GlassDrawable` with aspect-aware 3-stop diagonal rim and vertical inner sheen (zero allocations in `draw`)
-- MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, overlay, background pop-up, and notification access setup
+- MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, overlay, background pop-up, notification access setup, and last 5 timestamped Island hide reasons
 
-Package `island/` (Phase 4 Step 1):
-- IslandMath: pure-Kotlin `pillTopOffset`, `overlayMarginTop`, 30s pause expiry, and `shouldShowPill` guards
-- IslandPrefs: `lumen_island` enabled flag (`commit()`), overlay and notification-listener probes
-- MediaState, MediaTracker: `MediaSessionManager` active session tracking (no notification content, no album art yet)
-- IslandNotificationListener: bound strictly for media session access (never reads, stores, or logs notification content)
+Package `island/` (Phase 4 Step 1 + Step A):
+- IslandMath: pure-Kotlin `pillTopOffset`, `overlayMarginTop`, 30s pill pause expiry, 10m pull-handle pause expiry, transient `PlaybackState` classification, `shouldShowPill`, `shouldShowPullHandle`, and `recordHideReason` (last 5, collapsing consecutive duplicates)
+- IslandPrefs: `lumen_island` enabled flag (`commit()`), last-5 `hide_reasons` (technical codes only, no titles/notifications), overlay and notification-listener probes
+- MediaState, MediaTracker: `MediaSessionManager` active session tracking with re-scan on inactive controller and 1.5s `stopGrace` debounce (no notification content, no album art yet)
+- IslandNotificationListener: bound strictly for media session access (never reads, stores, or logs notification content); logs `listener_disconnected` on unbind
 - IslandPillView: compact obsidian pill (`124-196dp x 34dp`, zero draw allocations, tap opens media app, swipe dismisses)
-- IslandOverlayService: `IMPORTANCE_MIN` foreground service; removes window completely when hidden (landscape, screen off, paused >30s, dismissed, or permission loss); re-shows paused pill for 30s on unlock; defensive `runCatching` on all overlay/media calls
+- IslandOverlayService: `IMPORTANCE_MIN` foreground service; removes pill/strip windows completely when hidden (landscape, screen off, no media, paused >10m for strip, or permission loss); invisible `120dp x 24dp` pull strip directly below status bar restores hidden pill; re-shows paused pill for 30s on unlock while paused <10m; defensive `runCatching` on all overlay/media calls
 
 Decisions:
 - Layout lives in SharedPreferences `lumen_layout`, not AtomicJsonStore.
