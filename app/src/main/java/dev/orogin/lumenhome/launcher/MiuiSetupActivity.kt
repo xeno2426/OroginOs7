@@ -13,8 +13,14 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import dev.orogin.lumenhome.R
+import dev.orogin.lumenhome.island.IslandOverlayService
+import dev.orogin.lumenhome.island.IslandPrefs
 
 class MiuiSetupActivity : Activity() {
+    private var islandStatus: TextView? = null
+    private var islandToggle: Button? = null
+    private var overlayStatus: TextView? = null
+    private var notifStatus: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,19 +29,17 @@ class MiuiSetupActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
         }
-        fun note(message: String) {
-            page.addView(TextView(this).apply {
-                text = message
-                textSize = 14f
-                setTextColor(Color.WHITE)
-                setPadding(0, pad, 0, pad / 2)
-            })
+        fun note(message: String): TextView = TextView(this).apply {
+            text = message
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(0, pad, 0, pad / 2)
+            page.addView(this)
         }
-        fun action(label: String, vararg intents: Intent) {
-            page.addView(Button(this).apply {
-                text = label
-                setOnClickListener { openFirst(intents) }
-            })
+        fun action(label: String, vararg intents: Intent): Button = Button(this).apply {
+            text = label
+            setOnClickListener { openFirst(intents) }
+            page.addView(this)
         }
         val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
         note("Autostart: turn it on for Lumen Home. The app can't read this setting, so check it yourself.")
@@ -47,10 +51,72 @@ class MiuiSetupActivity : Activity() {
             .putExtra("package_name", packageName)
             .putExtra("package_label", getString(R.string.app_name)), details)
         note("Gesture navigation works with Lumen Home on the tested Redmi 9i.")
+
+        islandStatus = note("")
+        islandToggle = Button(this).apply {
+            setOnClickListener {
+                val enable = !IslandPrefs.isEnabled(this@MiuiSetupActivity)
+                IslandPrefs.setEnabled(this@MiuiSetupActivity, enable)
+                IslandOverlayService.syncState(this@MiuiSetupActivity)
+                if (enable && (!IslandPrefs.hasOverlayPermission(this@MiuiSetupActivity) ||
+                        !IslandPrefs.hasNotificationAccess(this@MiuiSetupActivity))
+                ) {
+                    Toast.makeText(this@MiuiSetupActivity, "Grant overlay and notification access below", Toast.LENGTH_SHORT).show()
+                }
+                refreshIslandRows()
+            }
+            page.addView(this)
+        }
+
+        overlayStatus = note("")
+        action(
+            "Open overlay setting",
+            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
+            details
+        )
+
+        note("Display pop-up windows while running in the background: MIUI can't be probed reliably, so check it manually.")
+        action(
+            "Open background pop-up setting",
+            Intent("miui.intent.action.APP_PERM_EDITOR").setComponent(ComponentName(
+                "com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity"))
+                .putExtra("extra_pkgname", packageName),
+            details
+        )
+
+        notifStatus = note("")
+        action(
+            "Open notification access",
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+            details
+        )
+
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
             addView(page)
         })
+        refreshIslandRows()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshIslandRows()
+        IslandOverlayService.syncState(this)
+    }
+
+    private fun refreshIslandRows() {
+        val enabled = IslandPrefs.isEnabled(this)
+        val hasOverlay = IslandPrefs.hasOverlayPermission(this)
+        val hasNotif = IslandPrefs.hasNotificationAccess(this)
+        islandStatus?.text = when {
+            !enabled -> "Island (compact media pill): Off"
+            hasOverlay && hasNotif -> "Island (compact media pill): On"
+            else -> "Island: On (waiting for permissions below)"
+        }
+        islandToggle?.text = if (enabled) "Disable Island" else "Enable Island"
+        overlayStatus?.text = "Display over other apps: " + if (hasOverlay) "Granted" else "Not granted"
+        notifStatus?.text = "Notification access: " + (if (hasNotif) "Granted" else "Not granted") +
+            ". Used only for media sessions; no notification content is read, stored, or logged."
     }
 
     private fun openFirst(intents: Array<out Intent>) {

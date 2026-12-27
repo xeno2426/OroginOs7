@@ -1,7 +1,7 @@
 # Roadmap & Checklist - Lumen Home
 
-## Status (2026-12-27): 0.4.5-phase3, versionCode 15
-Phases 0–3 (resize, drawer gallery, two independent photo cards, Liquid Glass cards/typography) confirmed on Redmi 9i. Icon fill fix (`_sq2`) and dock rim contrast fix ready for release; next planned task is Phase 4 Island.
+## Status (2026-12-27): 0.5.0-phase4, versionCode 16
+Phases 0–3 confirmed on Redmi 9i (dock rim & 6dp gap pending). Phase 4 Step 1 (Island compact media pill + permission setup) implemented; awaiting Redmi 9i test before Step 2 (expanded card + art glow).
 Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 
 ### Done and seen working on device
@@ -13,6 +13,7 @@ Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 - [x] Widget resize outline, handles, and drag-after-long-press (0.4.2)
 - [x] Drawer Apps/Widgets tabs and live card gallery drag-and-drop (0.4.3)
 - [x] Task 3 card restyle/glass and two independent photo cards (0.4.4)
+- [x] Raw xxhdpi squircle icon filling (0.4.5)
 
 ### Not yet verified
 - [x] Layout and wallpaper survive a reboot
@@ -221,4 +222,8 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 ## 0.4.5-phase3
 - [x] CI green (`v0.4.5-phase3`)
 - [x] Confirmed on Redmi 9i: icons fill squircle across drawer/home/dock/folders
-- [ ] Not yet confirmed on Redmi 9i: dock rim on dark wallpaper, 6dp icon-to-label gap polish (queued for next APK)
+- [ ] Not yet confirmed on Redmi 9i: dock rim on dark wallpaper, 6dp icon-to-label gap polish (included in `0.5.0-phase4`)
+
+## 0.5.0-phase4 (Island Step 1)
+- [ ] CI green (`v0.5.0-phase4`)
+- [ ] Awaiting Redmi 9i confirmation: 6dp icon/label gap (drawer, home, folders), dock rim on dark wallpaper, MIUI setup Island toggle + overlay/background pop-up/notification access rows (privacy note shown), compact media pill below status bar & cutout, tap opens app, swipe dismisses, landscape removes window, auto-hides ~30s after pause and re-shows on resume or unlock, no crash if permissions denied/revoked, crash-loop disables Island

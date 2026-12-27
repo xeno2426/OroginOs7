@@ -293,9 +293,14 @@ class HomeActivity : Activity() {
         super.onCreate(savedInstanceState)
         val prefs = (application as LumenApp).prefsStore
         if (CrashLoopGuard.shouldEnterRecovery(prefs.readCrashTimestampsCsv(), System.currentTimeMillis())) {
+            runCatching {
+                dev.orogin.lumenhome.island.IslandPrefs.setEnabled(this, false)
+                dev.orogin.lumenhome.island.IslandOverlayService.stop(this)
+            }
             showRecovery()
         } else {
             showHome()
+            runCatching { dev.orogin.lumenhome.island.IslandOverlayService.syncState(this) }
         }
     }
 

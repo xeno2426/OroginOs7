@@ -10,29 +10,32 @@ Kotlin, Android Views and Canvas. No Compose, WebView, AppWidgetHost or RenderSc
 Target: Redmi 9i, Android 10, MIUI 12, 32-bit armeabi-v7a, 720x1600, not rooted.
 minSdk 29, targetSdk 29. Original assets and names only.
 
-## State: 0.4.5-phase3 (versionCode 15)
+## State: 0.5.0-phase4 (versionCode 16)
 Seen working on device: home, drawer, search, swipe up, crash recovery, grid, dock,
 folders, drag from drawer, wallpaper, glass, reboot persistence,
 clock/battery/weather cards, widget resize outline and drag-after-long-press (0.4.2),
 drawer Apps/Widgets tabs and widget gallery drag-and-drop (0.4.3),
 Task 3 look and two independent photo cards (0.4.4),
 raw xxhdpi squircle icon filling across drawer/home/dock/folders (0.4.5).
-Not verified on device: stronger dock rim on dark wallpapers (0.4.5), 6dp icon-to-label gap polish.
+Not verified on device: stronger dock rim on dark wallpapers (0.4.5), 6dp icon-to-label gap polish, Island Step 1 compact media pill and permission setup (0.5.0).
 
-## Code map (app/src/main/java/dev/orogin/lumenhome/launcher)
-- HomeActivity: home, drawer, menus, image pickers (`pending_photo_id` in prefs), legacy photo migration, recovery screen
-- Board.kt: Grid, HomeBoard (drag/drop, swipe, card long-press resize / move-past-slop drag, squircle folder thumbnail)
-- Resize.kt: ResizeFrame
-- HomeBoard.kt: appItem (label shadow), FolderView
-- Cards.kt, Widgets.kt: restyled cards, per-card photo file helper, Open-Meteo weather
-- DrawerView, AppList.kt, AppLoader.kt: drawer Apps/Widgets tabs, search, live card gallery, adapter, raw xxhdpi squircle icon loader & `_sq2` cache
-- SlotLayout.kt: layout model; Glass.kt: wallpaper, cached box blur, 3-stop rim & inner sheen GlassDrawable
+## Code map (app/src/main/java/dev/orogin/lumenhome)
+- launcher/HomeActivity: home, drawer, menus, image pickers (`pending_photo_id` in prefs), legacy photo migration, recovery screen (disables Island on crash-loop)
+- launcher/Board.kt: Grid, HomeBoard (drag/drop, swipe, card long-press resize / move-past-slop drag, squircle folder thumbnail)
+- launcher/Resize.kt: ResizeFrame
+- launcher/HomeBoard.kt: appItem (label shadow, 6dp gap), FolderView
+- launcher/Cards.kt, Widgets.kt: restyled cards, per-card photo file helper, Open-Meteo weather
+- launcher/DrawerView, AppList.kt, AppLoader.kt: drawer Apps/Widgets tabs, search, live card gallery, adapter (6dp gap), raw xxhdpi squircle icon loader & `_sq2` cache
+- launcher/SlotLayout.kt: layout model; launcher/Glass.kt: wallpaper, cached box blur, 3-stop rim & inner sheen GlassDrawable
+- launcher/MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, overlay, background pop-up, and notification access setup
+- island/: IslandMath, IslandPrefs, MediaState, MediaTracker, IslandNotificationListener (media sessions only, no notification content), IslandPillView, IslandOverlayService
 
 ## Data (do not break existing saves)
 SharedPreferences lumen_layout, key "slots", one "slot value" per line.
 Slots 0-19 grid (4x5), 20-23 dock. App = flattened component.
 Folder = components joined by '|', max 9. Card = #type#w#h (or #photo#w#h#id for photo cards; clock, battery, weather, photo).
 Weather prefs: lumen_weather. Pending picker id: lumen_layout key "pending_photo_id".
+Island prefs: lumen_island key "enabled" (default false; turned off on crash-loop recovery).
 Images: filesDir/wallpaper.jpg, filesDir/photo_<id>.jpg (legacy photo.jpg migrated and removed once copied).
 
 ## Build and release
