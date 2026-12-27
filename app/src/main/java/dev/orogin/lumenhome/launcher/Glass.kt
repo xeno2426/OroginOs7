@@ -82,24 +82,49 @@ private fun blurPass(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int) {
 
 /** Draws the part of the wallpaper that sits behind [host]. */
 class GlassDrawable(
-    private val host: View, bitmap: Bitmap, private val scale: Float,
-    private val radius: Float, tint: Int, private val border: Boolean
+    private val host: View,
+    bitmap: Bitmap,
+    private val scale: Float,
+    private val radius: Float,
+    tint: Int,
+    private val border: Boolean,
+    private val sheenTop: Int = 0x20FFFFFF,
+    private val sheenBottom: Int = 0x05FFFFFF,
+    rimStart: Int = 0x55FFFFFF,
+    rimMid: Int = 0x08FFFFFF,
+    rimEnd: Int = 0x25FFFFFF,
+    borderWidthDp: Float = 1.2f
 ) : Drawable() {
     private val location = IntArray(2)
     private val matrix = Matrix()
     private val shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).also { it.shader = shader }
     private val overlay = Paint(Paint.ANTI_ALIAS_FLAG).also { it.color = tint }
+    private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).also {
         it.style = Paint.Style.STROKE
-        it.strokeWidth = host.resources.displayMetrics.density
+        it.strokeWidth = borderWidthDp * host.resources.displayMetrics.density
     }
+    private val rimColors = intArrayOf(rimStart, rimMid, rimEnd)
+    private val rimStops = floatArrayOf(0f, 0.5f, 1f)
     private val rect = RectF()
+    private val strokeRect = RectF()
+    private var strokeRadius = radius
 
     override fun onBoundsChange(bounds: Rect) {
         rect.set(bounds)
-        if (border) stroke.shader = LinearGradient(
-            rect.left, rect.top, rect.right, rect.bottom, 0x66FFFFFF, 0x11FFFFFF, Shader.TileMode.CLAMP)
+        val half = stroke.strokeWidth / 2f
+        strokeRect.set(rect.left + half, rect.top + half, rect.right - half, rect.bottom - half)
+        strokeRadius = maxOf(0f, radius - half)
+        if (border && rect.width() > 0f && rect.height() > 0f) {
+            sheen.shader = LinearGradient(
+                0f, rect.top, 0f, rect.bottom, sheenTop, sheenBottom, Shader.TileMode.CLAMP
+            )
+            stroke.shader = LinearGradient(
+                strokeRect.left, strokeRect.top, strokeRect.right, strokeRect.bottom,
+                rimColors, rimStops, Shader.TileMode.CLAMP
+            )
+        }
     }
 
     override fun draw(canvas: Canvas) {
@@ -109,7 +134,10 @@ class GlassDrawable(
         shader.setLocalMatrix(matrix)
         canvas.drawRoundRect(rect, radius, radius, fill)
         canvas.drawRoundRect(rect, radius, radius, overlay)
-        if (border) canvas.drawRoundRect(rect, radius, radius, stroke)
+        if (border) {
+            canvas.drawRoundRect(rect, radius, radius, sheen)
+            canvas.drawRoundRect(strokeRect, strokeRadius, strokeRadius, stroke)
+        }
     }
 
     override fun setAlpha(alpha: Int) = Unit

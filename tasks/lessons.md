@@ -88,3 +88,15 @@
 - **Cause**: Clearing previews inside `closeDrawer()` before `startDragAndDrop` removes the shadow source view too early; non-clickable drawer areas or interactive preview children can compete with scrolling and long-press drag.
 - **Fix**: Created `DragShadowBuilder`, hid the drawer (`View.GONE`), called `board?.startDragAndDrop(...)`, and deferred `drawer?.reset()` (which clears previews and switches back to `Apps`) until after `startDragAndDrop`. Wrapped each preview in `PreviewBox` (`onInterceptTouchEvent = true`), set `DrawerView.isClickable = true`, and kept gallery vertical scrolling inside `ScrollView`. Also noted a minor 6dp right-column spacer margin mismatch when a single widget matches search (cosmetic only).
 - **Rule**: When dragging a view out of a closing overlay, hide the overlay first, call `startDragAndDrop` while the source view is still attached, and defer clearing child views until after the drag starts. Intercept child touches inside drag previews.
+
+### 2026-12-27 - Shared Photo File & `stateNotNeeded` Image Picker
+- **Problem**: Every photo card read and wrote the same `filesDir/photo.jpg`, so changing one changed all. Using `onSaveInstanceState` to remember which card opened the picker would also fail because `HomeActivity` is declared with `android:stateNotNeeded="true"`.
+- **Cause**: Card encoding `#photo#w#h` had no unique per-card ID, and `HomeActivity` skips saved instance state restoration when killed/recreated by the system.
+- **Fix**: Gave photo cards `#photo#w#h#id` and `filesDir/photo_<id>.jpg`, preserved `id` across move/resize/setBounds/placeWidget/encode/decode, migrated legacy `#photo#w#h` cards by copying `photo.jpg` atomically, deleted the card's file on removal (menu or bin), and persisted `pending_photo_id` in `SharedPreferences` with `commit()` before launching the picker (clearing it on result or cancel).
+- **Rule**: Check `AndroidManifest.xml` flags (`stateNotNeeded="true"`) before relying on `onSaveInstanceState`; give per-instance widget media files stable unique IDs with cleanup on removal.
+
+### 2026-12-27 - Squircle Adaptive Icons and Spec Precedence
+- **Problem**: `LumenHomeElements.md` mentions RenderScript and clipping icons to rounded shapes, which conflicts with `agent.md` (no RenderScript) and would clip circular legacy icons awkwardly.
+- **Cause**: Spec describes general API 29 options without project constraints.
+- **Fix**: Kept cached 3-pass box blur and wallpaper copy, upgraded `GlassDrawable` with preallocated 3-stop rim + vertical inner sheen (zero draw allocations), rendered `AdaptiveIconDrawable` layers separately at `108/72` inset bounds masked to a continuous squircle off-thread, placed legacy icons centered on a squircle plate, and bumped the icon disk cache key with `_sq1`.
+- **Rule**: `guide.md` and `agent.md` always override visual specs; bump icon cache keys whenever changing icon rendering.

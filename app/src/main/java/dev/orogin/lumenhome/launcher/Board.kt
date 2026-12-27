@@ -206,8 +206,11 @@ class HomeBoard(
 
     private fun cardView(slot: Int, card: Card): View {
         val content = widgetContent(context, card)
-        content.background = glass?.let { GlassDrawable(content, it, Glass.SCALE, 22 * d, 0x26FFFFFF, true) }
-            ?: context.getDrawable(R.drawable.bg_glass_card)
+        content.background = glass?.let {
+            GlassDrawable(content, it, Glass.SCALE, 24 * d, 0x18FFFFFF, true,
+                sheenTop = 0x20FFFFFF, sheenBottom = 0x05FFFFFF,
+                rimStart = 0x55FFFFFF, rimMid = 0x08FFFFFF, rimEnd = 0x25FFFFFF)
+        } ?: context.getDrawable(R.drawable.bg_glass_card)
         val frame = FrameLayout(context)
         val pad = (6 * d).toInt()
         frame.setPadding(pad, pad, pad, pad)
@@ -217,18 +220,36 @@ class HomeBoard(
     }
 
     private fun folderIcon(apps: List<AppEntry>): Bitmap {
+        val size = iconPx.toFloat()
         val out = Bitmap.createBitmap(iconPx, iconPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
+        val shape = squirclePath(size)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        paint.color = 0x55FFFFFF
-        val r = iconPx * 0.28f
-        canvas.drawRoundRect(0f, 0f, iconPx.toFloat(), iconPx.toFloat(), r, r, paint)
+        paint.color = 0x2EFFFFFF
+        canvas.drawPath(shape, paint)
+        paint.shader = LinearGradient(
+            0f, 0f, 0f, size, 0x26FFFFFF, 0x05FFFFFF, Shader.TileMode.CLAMP
+        )
+        canvas.drawPath(shape, paint)
+        paint.shader = null
+        val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.1f * d
+            shader = LinearGradient(
+                0f, 0f, size, size,
+                intArrayOf(0x55FFFFFF, 0x08FFFFFF, 0x25FFFFFF),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawPath(shape, rim)
         paint.color = Color.WHITE
-        val gap = iconPx / 12
-        val mini = (iconPx - gap * 3) / 2
+        val pad = (iconPx * 0.16f).roundToInt()
+        val gap = (iconPx * 0.08f).roundToInt()
+        val mini = (iconPx - pad * 2 - gap) / 2
         apps.take(4).forEachIndexed { i, app ->
-            val x = gap + (i % 2) * (mini + gap)
-            val y = gap + (i / 2) * (mini + gap)
+            val x = pad + (i % 2) * (mini + gap)
+            val y = pad + (i / 2) * (mini + gap)
             canvas.drawBitmap(app.icon, null, Rect(x, y, x + mini, y + mini), paint)
         }
         return out

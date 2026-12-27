@@ -216,10 +216,22 @@ class HomeActivity : Activity() {
                     board?.glass = blur; board?.bind(slots, appsByKey)
                     drawer?.glass = blur
                     window.setBackgroundDrawable(GlassDrawable(window.decorView, sharp, 1f, 0f, 0x22000000, false))
-                    board?.dock?.let { it.background = GlassDrawable(it, blur, Glass.SCALE, 28 * d, 0x26FFFFFF, true) }
+                    board?.dock?.let {
+                        it.background = GlassDrawable(it, blur, Glass.SCALE, 28 * d, 0x1FFFFFFF, true,
+                            sheenTop = 0x1AFFFFFF, sheenBottom = 0x05FFFFFF,
+                            rimStart = 0x50FFFFFF, rimMid = 0x08FFFFFF, rimEnd = 0x22FFFFFF)
+                    }
                     drawer?.let { it.background = GlassDrawable(it, blur, Glass.SCALE, 0f, 0x99000000.toInt(), false) }
-                    drawer?.search?.let { it.background = GlassDrawable(it, blur, Glass.SCALE, 20 * d, 0x26FFFFFF, true) }
-                    folder?.panel?.let { it.background = GlassDrawable(it, blur, Glass.SCALE, 26 * d, 0x33FFFFFF, true) }
+                    drawer?.search?.let {
+                        it.background = GlassDrawable(it, blur, Glass.SCALE, 20 * d, 0x1FFFFFFF, true,
+                            sheenTop = 0x1AFFFFFF, sheenBottom = 0x05FFFFFF,
+                            rimStart = 0x50FFFFFF, rimMid = 0x08FFFFFF, rimEnd = 0x22FFFFFF)
+                    }
+                    folder?.panel?.let {
+                        it.background = GlassDrawable(it, blur, Glass.SCALE, 26 * d, 0x1FFFFFFF, true,
+                            sheenTop = 0x1CFFFFFF, sheenBottom = 0x05FFFFFF,
+                            rimStart = 0x55FFFFFF, rimMid = 0x08FFFFFF, rimEnd = 0x25FFFFFF)
+                    }
                 }
             }
         }

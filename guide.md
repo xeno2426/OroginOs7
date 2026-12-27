@@ -1,7 +1,7 @@
 # Lumen Home - Handoff Guide (2026-12-27)
 
-Read this first, then agent.md, tasks/todo.md, tasks/lessons.md, tasks/planning.md, UI_TOKENS.md.
-Where they conflict, this file wins (agent.md environment and build notes are old).
+Read this first, then agent.md, tasks/todo.md, tasks/lessons.md, tasks/planning.md, UI_TOKENS.md, docs/LumenHomeElements.md.
+Where they conflict, this file and agent.md win (no RenderScript; keep cached box blur and wallpaper copy; agent.md environment and build notes are old).
 The code is the truth: verify before assuming.
 
 ## Project
@@ -10,26 +10,28 @@ Kotlin, Android Views and Canvas. No Compose, WebView, AppWidgetHost or RenderSc
 Target: Redmi 9i, Android 10, MIUI 12, 32-bit armeabi-v7a, 720x1600, not rooted.
 minSdk 29, targetSdk 29. Original assets and names only.
 
-## State: 0.4.3-phase3 (versionCode 13)
+## State: 0.4.4-phase3 (versionCode 14)
 Seen working on device: home, drawer, search, swipe up, crash recovery, grid, dock,
 folders, drag from drawer, wallpaper, glass, reboot persistence,
-clock/battery/weather cards, widget resize outline and drag-after-long-press (0.4.2).
-Not verified on device: drawer Apps/Widgets tabs and widget gallery drag-and-drop (verified on API 29 emulator), photo card, restyled cards.
+clock/battery/weather cards, widget resize outline and drag-after-long-press (0.4.2),
+drawer Apps/Widgets tabs and widget gallery drag-and-drop (0.4.3).
+Not verified on device: per-photo card IDs & migration, Liquid Glass rim/sheen/dock tint, label shadow, squircle icons & folder padding, restyled clock/battery/weather cards.
 
 ## Code map (app/src/main/java/dev/orogin/lumenhome/launcher)
-- HomeActivity: home, drawer, menus, image pickers, recovery screen
-- Board.kt: Grid, HomeBoard (drag/drop, swipe, card long-press resize / move-past-slop drag)
+- HomeActivity: home, drawer, menus, image pickers (`pending_photo_id` in prefs), legacy photo migration, recovery screen
+- Board.kt: Grid, HomeBoard (drag/drop, swipe, card long-press resize / move-past-slop drag, squircle folder thumbnail)
 - Resize.kt: ResizeFrame
-- HomeBoard.kt: appItem, FolderView
-- Cards.kt, Widgets.kt: cards, Open-Meteo weather
-- DrawerView, AppList.kt, AppLoader.kt: drawer Apps/Widgets tabs, search, live card gallery, adapter, icon cache
-- SlotLayout.kt: layout model; Glass.kt: wallpaper and blur
+- HomeBoard.kt: appItem (label shadow), FolderView
+- Cards.kt, Widgets.kt: restyled cards, per-card photo file helper, Open-Meteo weather
+- DrawerView, AppList.kt, AppLoader.kt: drawer Apps/Widgets tabs, search, live card gallery, adapter, squircle icon rendering & `_sq1` cache
+- SlotLayout.kt: layout model; Glass.kt: wallpaper, cached box blur, 3-stop rim & inner sheen GlassDrawable
 
 ## Data (do not break existing saves)
 SharedPreferences lumen_layout, key "slots", one "slot value" per line.
 Slots 0-19 grid (4x5), 20-23 dock. App = flattened component.
-Folder = components joined by '|', max 9. Card = #type#w#h (clock, battery, weather, photo).
-Weather prefs: lumen_weather. Images: filesDir/wallpaper.jpg, photo.jpg.
+Folder = components joined by '|', max 9. Card = #type#w#h (or #photo#w#h#id for photo cards; clock, battery, weather, photo).
+Weather prefs: lumen_weather. Pending picker id: lumen_layout key "pending_photo_id".
+Images: filesDir/wallpaper.jpg, filesDir/photo_<id>.jpg (legacy photo.jpg migrated and removed once copied).
 
 ## Build and release
 Bump versionCode and versionName, commit, push an annotated v* tag.

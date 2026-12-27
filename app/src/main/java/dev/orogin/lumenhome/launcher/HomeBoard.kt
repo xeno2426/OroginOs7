@@ -22,7 +22,7 @@ fun appItem(context: Context, icon: Bitmap, label: String?, iconPx: Int): Linear
         it.ellipsize = TextUtils.TruncateAt.END
         it.gravity = Gravity.CENTER
         it.setTextColor(Color.WHITE)
-        it.setShadowLayer(4f, 0f, 1f, Color.BLACK)
+        it.setShadowLayer(4f, 0f, 2f, 0x99000000.toInt())
     }, LinearLayout.LayoutParams(-1, -2))
     return item
 }

@@ -166,8 +166,11 @@ class DrawerView(
             val content = widgetContent(context, Card(type, 2, 1)).apply {
                 isClickable = false
                 isLongClickable = false
-                background = glass?.let { GlassDrawable(this, it, Glass.SCALE, 22 * d, 0x26FFFFFF, true) }
-                    ?: context.getDrawable(R.drawable.bg_glass_card)
+                background = glass?.let {
+                    GlassDrawable(this, it, Glass.SCALE, 24 * d, 0x18FFFFFF, true,
+                        sheenTop = 0x20FFFFFF, sheenBottom = 0x05FFFFFF,
+                        rimStart = 0x55FFFFFF, rimMid = 0x08FFFFFF, rimEnd = 0x25FFFFFF)
+                } ?: context.getDrawable(R.drawable.bg_glass_card)
             }
             val preview = PreviewBox(context).apply {
                 isLongClickable = true

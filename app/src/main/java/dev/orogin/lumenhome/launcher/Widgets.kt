@@ -19,8 +19,13 @@ class WeatherCard(context: Context) : LinearLayout(context) {
     private val label = TextView(context)
 
     init {
+        val pad = (8 * resources.displayMetrics.density).toInt()
         gravity = Gravity.CENTER
-        style(label, 16f)
+        setPadding(pad, pad, pad, pad)
+        label.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        label.fontFeatureSettings = "tnum"
+        label.setLineSpacing(2 * resources.displayMetrics.density, 1.0f)
+        style(label, 14f)
         addView(label)
         label.text = bigTemp(Weather.summary(context))
     }
