@@ -46,6 +46,7 @@ class HomeBoard(
     val dock = Grid(context, 1)
     var onSwipeUp: () -> Unit = {}
     var onDropApp: (String, Int) -> Unit = { _, _ -> }
+    var onDropWidget: (String, Int) -> Unit = { _, _ -> }
     var onWidgetTap: (Int) -> Unit = {}
     var glass: Bitmap? = null
     private var model: SlotLayout? = null
@@ -102,14 +103,24 @@ class HomeBoard(
         target.setOnDragListener { _, event ->
             if (event.action == DragEvent.ACTION_DROP) {
                 val state = event.localState
-                val card = if (state is Int) model?.widget(state) else null
+                val card = when (state) {
+                    is Int -> model?.widget(state)
+                    is Card -> state
+                    else -> null
+                }
                 val w = card?.w ?: 1
                 val h = card?.h ?: 1
                 val col = (event.x / target.width * 4 - w / 2f).roundToInt().coerceIn(0, 4 - w)
                 val row = (event.y / target.height * target.rows - h / 2f).roundToInt()
                     .coerceIn(0, maxOf(0, target.rows - h))
                 val slot = first + row * 4 + col
-                post { if (state is Int) onMove(state, slot) else if (state is String) onDropApp(state, slot) }
+                post {
+                    when (state) {
+                        is Int -> onMove(state, slot)
+                        is Card -> onDropWidget(state.type, slot)
+                        is String -> onDropApp(state, slot)
+                    }
+                }
             }
             true
         }

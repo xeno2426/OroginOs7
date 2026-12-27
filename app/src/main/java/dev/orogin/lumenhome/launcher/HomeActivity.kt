@@ -74,14 +74,6 @@ class HomeActivity : Activity() {
 
     private fun note(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
-    private fun addWidget() {
-        val names = arrayOf("Clock", "Battery", "Weather", "Photo")
-        AlertDialog.Builder(this).setItems(names) { _, i ->
-            if (slots.addWidget(names[i].lowercase())) save() else note("No space for a card")
-        }.show()
-    }
-
-
     private fun askCity() {
         val field = android.widget.EditText(this)
         field.hint = "City name"
@@ -102,6 +94,16 @@ class HomeActivity : Activity() {
         closeDrawer()
         board?.startDragAndDrop(null, shadow, app.component.flattenToString(), 0)
     }
+
+    private fun dragWidgetFromDrawer(view: View, type: String) {
+        val shadow = View.DragShadowBuilder(view)
+        folder?.close()
+        board?.clearFrame()
+        drawer?.animate()?.cancel()
+        drawer?.visibility = View.GONE
+        board?.startDragAndDrop(null, shadow, Card(type, 2, 1), 0)
+        drawer?.reset()
+    }
     private var folder: FolderView? = null
 
     private fun openFolder(slot: Int) {
@@ -120,6 +122,7 @@ class HomeActivity : Activity() {
             AppExecutors.runOnMain {
                 if (!isDestroyed) {
                     board?.glass = blur; board?.bind(slots, appsByKey)
+                    drawer?.glass = blur
                     window.setBackgroundDrawable(GlassDrawable(window.decorView, sharp, 1f, 0f, 0x22000000, false))
                     board?.dock?.let { it.background = GlassDrawable(it, blur, Glass.SCALE, 28 * d, 0x26FFFFFF, true) }
                     drawer?.let { it.background = GlassDrawable(it, blur, Glass.SCALE, 0f, 0x99000000.toInt(), false) }
@@ -203,6 +206,7 @@ class HomeActivity : Activity() {
         home.onWidgetTap = { widgetMenu(it) }
         home.onResize = { from, to, w, h -> slots.setBounds(from, to, w, h); save() }
         home.onDropApp = { app, slot -> slots.place(app, slot); save() }
+        home.onDropWidget = { type, slot -> if (slots.placeWidget(type, slot)) save() else note("No space there") }
         val adapterForList = AppAdapter(iconPx, { launchApp(it.component) }, { view, app -> dragFromDrawer(view, app) })
         val list = RecyclerView(this).apply {
             layoutManager = GridLayoutManager(this@HomeActivity, 4)
@@ -213,7 +217,7 @@ class HomeActivity : Activity() {
         }
         board = home
         appAdapter = adapterForList
-        val panel = DrawerView(this, list, adapterForList) { launchApp(it.component) }; drawer = panel
+        val panel = DrawerView(this, list, adapterForList, { launchApp(it.component) }, ::dragWidgetFromDrawer); drawer = panel
         val folderView = FolderView(this, iconPx, ::launchApp) { slot, app -> slots.takeOut(slot, app); save() }; folder = folderView
         setContentView(FrameLayout(this).apply {
             fitsSystemWindows = true
@@ -275,8 +279,8 @@ class HomeActivity : Activity() {
 
     private fun showMenu() {
         AlertDialog.Builder(this)
-            .setItems(arrayOf("Diagnostics", "Change default launcher", "MIUI setup", "Change wallpaper", "Add widget")) { _, which ->
-                when (which) { 0 -> startActivity(Intent(this, MainActivity::class.java)); 1 -> openHomeSettings(); 2 -> startActivity(Intent(this, MiuiSetupActivity::class.java)); 3 -> pickWallpaper(); else -> addWidget() }
+            .setItems(arrayOf("Diagnostics", "Change default launcher", "MIUI setup", "Change wallpaper")) { _, which ->
+                when (which) { 0 -> startActivity(Intent(this, MainActivity::class.java)); 1 -> openHomeSettings(); 2 -> startActivity(Intent(this, MiuiSetupActivity::class.java)); else -> pickWallpaper() }
             }
             .show()
     }

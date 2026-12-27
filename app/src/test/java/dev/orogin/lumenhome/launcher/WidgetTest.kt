@@ -26,4 +26,15 @@ class WidgetTest {
         assertEquals(null, layout[0])
         assertEquals("#clock#3#2", SlotLayout(layout.encode())[4])
     }
+
+    @Test
+    fun placeWidgetChecksBoundsAndPersists() {
+        val layout = SlotLayout()
+        layout.add("a/.M") // slot 0
+        assertEquals(false, layout.placeWidget("battery", 0)) // overlaps slot 0
+        assertEquals(false, layout.placeWidget("battery", 3)) // overflows right edge
+        assertEquals(false, layout.placeWidget("battery", SlotLayout.GRID)) // dock rejected
+        assertEquals(true, layout.placeWidget("battery", 2))
+        assertEquals("#battery#2#1", SlotLayout(layout.encode())[2])
+    }
 }

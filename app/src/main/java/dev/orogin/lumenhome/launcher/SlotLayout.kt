@@ -61,6 +61,12 @@ class SlotLayout(text: String = "") {
         return true
     }
 
+    fun placeWidget(type: String, target: Int, w: Int = 2, h: Int = 1): Boolean {
+        if (!fits(target, w, h)) return false
+        slots[target] = "#$type#$w#$h"
+        return true
+    }
+
     fun setBounds(from: Int, to: Int, w: Int, h: Int) {
         val card = widget(from) ?: return
         if (!fits(to, w, h, from)) return

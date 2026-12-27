@@ -130,17 +130,17 @@ Cannot all be programmatically read accurately on MIUI 12 without hidden APIs â€
 | **Debug keystore** | Fixed `keystore/debug.keystore` committed in private repo | Required so sideloaded APK updates across Codespace sessions keep the same signature and preserve user layout/permissions. Never use for public store distribution. |
 | **User-facing branding** | Working name **Lumen Home**, package `dev.orogin.lumenhome`, original assets only | Zero Vivo/OriginOS icons, fonts, wallpapers, or trademarks. Name/package can be adjusted before Phase 0 code if preferred. |
 | **Phase 0 perf overlay** | In-activity `PerfOverlayView` (no overlay permission yet) | Keeps Phase 0 minimal and zero-permission; optional cross-app toggle can attach to `SYSTEM_ALERT_WINDOW` when Phase 4 introduces overlay permission. |
-## 5. Current Implementation (0.4.2-phase3) - overrides sections 1-4 where they differ
+## 5. Current Implementation (0.4.3-phase3) - overrides sections 1-4 where they differ
 
 Package `launcher/`:
-- HomeActivity: home, drawer, menus, widget menu, wallpaper/photo pickers, recovery screen
-- Board.kt: Grid, HomeBoard (drag/drop, swipe up, card long-press resize / move-past-slop drag)
+- HomeActivity: home, drawer, menus, widget menu, wallpaper/photo pickers, recovery screen ("Add widget" removed from home menu)
+- Board.kt: Grid, HomeBoard (drag/drop for apps/cards/new widgets, swipe up, card long-press resize / move-past-slop drag)
 - Resize.kt: ResizeFrame (4 diamond edge handles, cell snap, min 2x1, no overlap, ACTION_CANCEL revert)
 - HomeBoard.kt: appItem, FolderView
 - Cards.kt, Widgets.kt: clock, battery, Open-Meteo weather, photo cards
-- DrawerView, AppList.kt: search field and app adapter
+- DrawerView.kt, AppList.kt: Apps/Widgets tabs, search field, 2-column live card preview gallery (`PreviewBox` intercepts child touches; previews cleared on Apps tab / after drag starts)
 - AppLoader.kt: app query, PNG icon cache, search ranking
-- SlotLayout.kt: slots 0-19 grid (4x5), 20-23 dock; folders joined by '|', max 9; cards `#type#w#h`
+- SlotLayout.kt: slots 0-19 grid (4x5), 20-23 dock; folders joined by '|', max 9; cards `#type#w#h` (`placeWidget` checks `fits`)
 - Glass.kt: wallpaper copy, three-pass box blur, GlassDrawable
 - MiuiSetupActivity: Autostart and battery links
 
@@ -150,4 +150,5 @@ Decisions:
 - HomeActivity draws the wallpaper itself; glass samples by window position.
 - Recovery is inside HomeActivity to avoid a HOME relaunch loop.
 - Card long-press opens `ResizeFrame`; moving past `scaledTouchSlop` clears it and starts drag-and-drop.
+- Drawer always reopens on `Apps`; dragging a widget preview hides the drawer first, starts drag while preview is attached, then clears previews via `reset()`.
 - Manifest declares `INTERNET` only (no `ACCESS_NETWORK_STATE`, no location permissions).

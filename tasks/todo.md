@@ -1,7 +1,7 @@
 # Roadmap & Checklist - Lumen Home
 
-## Status (2026-12-27): 0.4.2-phase3, versionCode 12
-Phases 0, 1 and 2 work on the Redmi 9i. Phase 3 resize fix built and verified on API 29 emulator; awaiting Redmi 9i confirmation.
+## Status (2026-12-27): 0.4.3-phase3, versionCode 13
+Phases 0, 1, 2 and Task 1 (widget resize) confirmed on Redmi 9i. Task 2 (drawer Apps/Widgets gallery) verified on API 29 emulator; awaiting Redmi 9i confirmation.
 Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 
 ### Done and seen working on device
@@ -10,6 +10,7 @@ Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 - [x] 4x5 grid, 4-slot dock, drag and drop
 - [x] Wallpaper picker, glass dock, folders
 - [x] Drag from drawer to home (0.3.2)
+- [x] Widget resize outline, handles, and drag-after-long-press (0.4.2)
 
 ### Not yet verified
 - [x] Layout and wallpaper survive a reboot
@@ -203,5 +204,10 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 
 ## 0.4.2-phase3
 - [x] Verified on API 29 emulator (720x1600): long-press outline, 4 handles, left/right/bottom resize, min 2x1, no overlap, tap inside/outside dismiss, drag-to-move after slop, short-tap widget menu, swipe-up drawer, drawer drag-and-drop, force-stop persistence
-- [ ] CI green (`v0.4.2-phase3`)
-- [ ] Awaiting Redmi 9i confirmation: resize outline & handles, drag-to-move, min 2x1, no overlap, reboot/update persistence, photo card, restyled cards
+- [x] CI green (`v0.4.2-phase3`)
+- [x] Confirmed on Redmi 9i (Task 1)
+
+## 0.4.3-phase3
+- [x] Verified on API 29 emulator (720x1600): upgrade keeps saved layout, "Add widget" removed from home menu, Apps/Widgets tabs, live 2-column previews (Clock/Battery/Weather/Photo), preview taps do nothing, vertical scroll stays in gallery, widget search `"wea"` filters cleanly, drag Weather to free slot 13, reopen lands on Apps, app search `"cam"` + drag Camera to slot 4, Photo drop on occupied slot 2 blocked, Photo drop on free slot 16 accepted
+- [ ] CI green (`v0.4.3-phase3`)
+- [ ] Awaiting Redmi 9i confirmation: drawer tabs, search both tabs, vertical scroll vs long-press drag, drag shadow visible, occupied-slot rejection, "Add widget" removed, update keeps saved layout
