@@ -1,8 +1,10 @@
 package dev.orogin.lumenhome.launcher
 
-class Card(val type: String, val w: Int, val h: Int)
+import java.util.UUID
 
-/** Slots 0..19 are the grid, 20..23 the dock. Folders join apps with '|'; cards are "#type#w#h". */
+class Card(val type: String, val w: Int, val h: Int, val id: String? = null)
+
+/** Slots 0..19 are the grid, 20..23 the dock. Folders join apps with '|'; cards are "#type#w#h" or "#type#w#h#id". */
 class SlotLayout(text: String = "") {
     private val slots = arrayOfNulls<String>(SIZE)
 
@@ -18,7 +20,11 @@ class SlotLayout(text: String = "") {
 
     fun widget(slot: Int): Card? {
         val parts = slots[slot]?.takeIf { it.startsWith("#") }?.split('#') ?: return null
-        return Card(parts[1], parts[2].toInt(), parts[3].toInt())
+        val type = parts.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        val w = parts.getOrNull(2)?.toIntOrNull() ?: return null
+        val h = parts.getOrNull(3)?.toIntOrNull() ?: return null
+        val id = parts.getOrNull(4)?.takeIf { isValidId(it) }
+        return Card(type, w, h, id)
     }
 
     fun apps(slot: Int): List<String> =
@@ -48,6 +54,31 @@ class SlotLayout(text: String = "") {
         slots[slot] = apps.joinToString("|").ifEmpty { null }
     }
 
+    private fun formatCard(type: String, w: Int, h: Int, id: String?): String =
+        if (!id.isNullOrEmpty() && isValidId(id)) "#$type#$w#$h#$id" else "#$type#$w#$h"
+
+    private fun resolveId(type: String, requested: String?): String? =
+        if (requested != null && isValidId(requested)) requested
+        else if (type == "photo") generateId()
+        else null
+
+    fun hasPhotoId(id: String): Boolean = (0 until GRID).any {
+        val card = widget(it)
+        card?.type == "photo" && card.id == id
+    }
+
+    fun legacyPhotoSlots(): List<Int> = (0 until GRID).filter {
+        val card = widget(it)
+        card?.type == "photo" && card.id == null
+    }
+
+    fun assignPhotoId(slot: Int, id: String = generateId()): String? {
+        val card = widget(slot) ?: return null
+        if (card.type != "photo" || !isValidId(id)) return null
+        slots[slot] = formatCard(card.type, card.w, card.h, id)
+        return id
+    }
+
     fun add(app: String): Boolean {
         if ((0 until SIZE).any { app in apps(it) }) return false
         val free = freeSlot() ?: return false
@@ -55,15 +86,15 @@ class SlotLayout(text: String = "") {
         return true
     }
 
-    fun addWidget(type: String): Boolean {
+    fun addWidget(type: String, id: String? = null): Boolean {
         val free = freeSlot(2, 1) ?: return false
-        slots[free] = "#$type#2#1"
+        slots[free] = formatCard(type, 2, 1, resolveId(type, id))
         return true
     }
 
-    fun placeWidget(type: String, target: Int, w: Int = 2, h: Int = 1): Boolean {
+    fun placeWidget(type: String, target: Int, w: Int = 2, h: Int = 1, id: String? = null): Boolean {
         if (!fits(target, w, h)) return false
-        slots[target] = "#$type#$w#$h"
+        slots[target] = formatCard(type, w, h, resolveId(type, id))
         return true
     }
 
@@ -71,7 +102,7 @@ class SlotLayout(text: String = "") {
         val card = widget(from) ?: return
         if (!fits(to, w, h, from)) return
         slots[from] = null
-        slots[to] = "#${card.type}#$w#$h"
+        slots[to] = formatCard(card.type, w, h, card.id)
     }
 
     fun resize(slot: Int): Boolean {
@@ -81,7 +112,7 @@ class SlotLayout(text: String = "") {
         for (step in 1 until sizes.size) {
             val (w, h) = sizes[(current + step) % sizes.size]
             if (fits(slot, w, h, slot)) {
-                slots[slot] = "#${card.type}#$w#$h"
+                slots[slot] = formatCard(card.type, w, h, card.id)
                 return true
             }
         }
@@ -124,8 +155,10 @@ class SlotLayout(text: String = "") {
         put(slot, apps(slot) - app)
     }
 
-    fun remove(slot: Int) {
+    fun remove(slot: Int): Card? {
+        val card = widget(slot)
         slots[slot] = null
+        return card
     }
 
     fun removePackage(name: String) {
@@ -140,5 +173,10 @@ class SlotLayout(text: String = "") {
         const val ROWS = 5
         const val GRID = COLUMNS * ROWS
         const val SIZE = GRID + COLUMNS
+
+        fun generateId(): String = UUID.randomUUID().toString().replace("-", "").take(12)
+
+        fun isValidId(id: String): Boolean =
+            id.isNotEmpty() && id.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }
     }
 }

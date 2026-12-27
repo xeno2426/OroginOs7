@@ -40,21 +40,101 @@ class HomeActivity : Activity() {
         }
         AlertDialog.Builder(this).setItems(options) { _, i ->
             when {
-                i == 0 -> { slots.remove(slot); save() }
+                i == 0 -> removeItem(slot)
                 type == "weather" -> askCity()
-                else -> pickPhoto()
+                else -> pickPhoto(slot)
             }
         }.show()
     }
 
-    private fun pickPhoto() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
-        runCatching { startActivityForResult(intent, 2) }
+    private fun removeItem(slot: Int) {
+        val removed = slots.remove(slot)
+        save()
+        if (removed?.type == "photo") removed.id?.let(::deletePhoto)
     }
 
-    private fun savePhotoFrom(uri: android.net.Uri) {
+    private fun deletePhoto(id: String) {
         val context = applicationContext
         AppExecutors.io.execute {
+            runCatching { photoFile(context, id).delete() }
+        }
+    }
+
+    private fun pickPhoto(slot: Int) {
+        val card = slots.widget(slot) ?: return
+        val id = card.id ?: run {
+            val fresh = slots.assignPhotoId(slot) ?: return
+            layoutPrefs.edit().putString("slots", slots.encode()).commit()
+            val legacy = java.io.File(filesDir, "photo.jpg")
+            if (legacy.exists()) {
+                val context = applicationContext
+                AppExecutors.io.execute {
+                    runCatching { copyFileAtomic(legacy, photoFile(context, fresh)) }
+                }
+            }
+            fresh
+        }
+        layoutPrefs.edit().putString("pending_photo_id", id).commit()
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+        if (runCatching { startActivityForResult(intent, 2) }.isFailure) {
+            layoutPrefs.edit().remove("pending_photo_id").apply()
+            note("Can't open image picker")
+        }
+    }
+
+    private fun copyFileAtomic(src: java.io.File, dst: java.io.File) {
+        val tmp = java.io.File(dst.parentFile, "${dst.name}.tmp")
+        src.inputStream().use { input -> tmp.outputStream().use { output -> input.copyTo(output) } }
+        if (!tmp.renameTo(dst)) {
+            dst.delete()
+            if (!tmp.renameTo(dst)) {
+                tmp.delete()
+                throw java.io.IOException("Rename failed for ${dst.name}")
+            }
+        }
+    }
+
+    private fun migratePhotoCards() {
+        val legacySlots = slots.legacyPhotoSlots()
+        if (legacySlots.isEmpty()) return
+        val assigned = legacySlots.map { it to SlotLayout.generateId() }
+        val context = applicationContext
+        AppExecutors.io.execute {
+            val legacyFile = java.io.File(context.filesDir, "photo.jpg")
+            val copied = mutableListOf<Pair<Int, String>>()
+            var allOk = true
+            for ((slot, id) in assigned) {
+                val ok = !legacyFile.exists() || runCatching {
+                    copyFileAtomic(legacyFile, photoFile(context, id))
+                }.isSuccess
+                if (ok) copied.add(slot to id) else allOk = false
+            }
+            AppExecutors.runOnMain {
+                if (isDestroyed || copied.isEmpty()) return@runOnMain
+                var changed = false
+                for ((slot, id) in copied) {
+                    val current = slots.widget(slot)
+                    if (current?.type == "photo" && current.id == null) {
+                        slots.assignPhotoId(slot, id)
+                        changed = true
+                    }
+                }
+                if (changed) {
+                    layoutPrefs.edit().putString("slots", slots.encode()).commit()
+                    board?.bind(slots, appsByKey)
+                }
+                if (allOk && slots.legacyPhotoSlots().isEmpty() && legacyFile.exists()) {
+                    AppExecutors.io.execute { runCatching { legacyFile.delete() } }
+                }
+            }
+        }
+    }
+
+    private fun savePhotoFrom(uri: android.net.Uri, id: String) {
+        val context = applicationContext
+        AppExecutors.io.execute {
+            val target = photoFile(context, id)
+            val tmp = java.io.File(target.parentFile, "${target.name}.tmp")
             val ok = runCatching {
                 val source = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
                 val photo = android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
@@ -64,11 +144,23 @@ class HomeActivity : Activity() {
                         (info.size.width * s).toInt().coerceAtLeast(1),
                         (info.size.height * s).toInt().coerceAtLeast(1))
                 }
-                java.io.File(context.filesDir, "photo.jpg").outputStream().use {
+                tmp.outputStream().use {
                     photo.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it)
                 }
-            }.isSuccess
-            AppExecutors.runOnMain { if (ok) board?.bind(slots, appsByKey) else note("Can't use that image") }
+                if (!tmp.renameTo(target)) {
+                    target.delete()
+                    if (!tmp.renameTo(target)) throw java.io.IOException("Rename failed")
+                }
+            }.onFailure { tmp.delete() }.isSuccess
+            AppExecutors.runOnMain {
+                if (!ok) {
+                    note("Can't use that image")
+                } else if (!slots.hasPhotoId(id)) {
+                    deletePhoto(id)
+                } else if (!isDestroyed) {
+                    board?.bind(slots, appsByKey)
+                }
+            }
         }
     }
 
@@ -140,8 +232,16 @@ class HomeActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 2) {
+            val id = layoutPrefs.getString("pending_photo_id", null)
+            layoutPrefs.edit().remove("pending_photo_id").apply()
+            val uri = data?.data
+            if (resultCode == RESULT_OK && uri != null && id != null && slots.hasPhotoId(id)) {
+                savePhotoFrom(uri, id)
+            }
+            return
+        }
         val uri = data?.data ?: return
-        if (requestCode == 2 && resultCode == RESULT_OK) { savePhotoFrom(uri); return }
         if (requestCode != 1 || resultCode != RESULT_OK) return
         val size = screenSize()
         val context = applicationContext
@@ -190,7 +290,7 @@ class HomeActivity : Activity() {
         val home = HomeBoard(
             this, iconPx, ::launchApp,
             { from, to -> slots.move(from, to); save() },
-            { slot -> slots.remove(slot); save() },
+            { slot -> removeItem(slot) },
             { slot -> openFolder(slot) }
         )
         val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
@@ -226,6 +326,7 @@ class HomeActivity : Activity() {
         })
         perf = PerfOverlayHost(this)
         applyGlass()
+        migratePhotoCards()
         launcherApps = getSystemService(LauncherApps::class.java).also { it.registerCallback(packageCallback) }
         reload()
     }

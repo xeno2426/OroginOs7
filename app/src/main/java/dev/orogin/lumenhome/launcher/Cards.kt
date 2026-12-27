@@ -21,7 +21,7 @@ fun style(view: TextView, size: Float) {
 fun widgetContent(context: Context, card: Card): View = when (card.type) {
     "battery" -> BatteryCard(context)
     "weather" -> WeatherCard(context)
-    "photo" -> photoCard(context)
+    "photo" -> photoCard(context, card.id)
     else -> LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
@@ -40,6 +40,10 @@ fun widgetContent(context: Context, card: Card): View = when (card.type) {
     }
 }
 
+fun photoFile(context: Context, id: String?): File =
+    if (!id.isNullOrEmpty() && SlotLayout.isValidId(id)) File(context.filesDir, "photo_$id.jpg")
+    else File(context.filesDir, "photo.jpg")
+
 fun bigTemp(text: String): CharSequence {
     val end = text.indexOf('°') + 1
     if (end == 0) return text
@@ -48,7 +52,7 @@ fun bigTemp(text: String): CharSequence {
     return out
 }
 
-private fun photoCard(context: Context): View {
+private fun photoCard(context: Context, id: String?): View {
     val image = ImageView(context)
     val radius = 22 * context.resources.displayMetrics.density
     image.scaleType = ImageView.ScaleType.CENTER_CROP
@@ -58,7 +62,8 @@ private fun photoCard(context: Context): View {
     }
     image.clipToOutline = true
     AppExecutors.io.execute {
-        val bitmap = BitmapFactory.decodeFile(File(context.filesDir, "photo.jpg").path)
+        val target = photoFile(context, id)
+        val bitmap = if (target.exists()) BitmapFactory.decodeFile(target.path) else null
         AppExecutors.runOnMain { if (bitmap != null) image.setImageBitmap(bitmap) }
     }
     return image
