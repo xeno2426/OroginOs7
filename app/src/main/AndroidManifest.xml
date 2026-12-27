@@ -3,6 +3,8 @@
 
     <!-- Phase 0 intentionally requests zero runtime or special permissions. -->
 
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".LumenApp"
         android:allowBackup="false"

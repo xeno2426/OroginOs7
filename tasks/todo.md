@@ -190,3 +190,8 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 - [ ] Revoke each optional permission once to verify zero crashes and clear MIUI setup recovery.
 - [ ] Check battery stats over a normal day for abnormal background drain from Lumen Home.
 
+
+## 0.4.0-phase3
+- [ ] CI green
+- [ ] Add, move, resize, remove cards; survives reboot
+- [ ] Battery updates on charger; weather city loads

@@ -1,0 +1,158 @@
+package dev.orogin.lumenhome.launcher
+
+import android.content.*
+import android.graphics.*
+import android.view.*
+import android.widget.*
+import dev.orogin.lumenhome.R
+import kotlin.math.roundToInt
+
+class Grid(context: Context, val rows: Int) : ViewGroup(context) {
+    class Cell(val col: Int, val row: Int, val w: Int, val h: Int) : ViewGroup.LayoutParams(0, 0)
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val width = MeasureSpec.getSize(widthSpec)
+        val height = MeasureSpec.getSize(heightSpec)
+        setMeasuredDimension(width, height)
+        for (i in 0 until childCount) {
+            val p = getChildAt(i).layoutParams as Cell
+            getChildAt(i).measure(
+                MeasureSpec.makeMeasureSpec(width / 4 * p.w, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(height / rows * p.h, MeasureSpec.EXACTLY))
+        }
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            val p = child.layoutParams as Cell
+            val x = width / 4 * p.col
+            val y = height / rows * p.row
+            child.layout(x, y, x + child.measuredWidth, y + child.measuredHeight)
+        }
+    }
+}
+
+class HomeBoard(
+    context: Context,
+    private val iconPx: Int,
+    private val onLaunch: (ComponentName) -> Unit,
+    private val onMove: (Int, Int) -> Unit,
+    private val onRemove: (Int) -> Unit,
+    private val onFolder: (Int) -> Unit
+) : LinearLayout(context) {
+    private val d = resources.displayMetrics.density
+    private val grid = Grid(context, SlotLayout.ROWS)
+    val dock = Grid(context, 1)
+    var onSwipeUp: () -> Unit = {}
+    var onDropApp: (String, Int) -> Unit = { _, _ -> }
+    var onWidgetTap: (Int) -> Unit = {}
+    var glass: Bitmap? = null
+    private var model: SlotLayout? = null
+    private var downY = 0f
+
+    init {
+        orientation = VERTICAL
+        val bin = TextView(context)
+        bin.text = "Drop here to remove"
+        bin.gravity = Gravity.CENTER
+        bin.setTextColor(Color.WHITE)
+        bin.setPadding(0, (12 * d).toInt(), 0, (12 * d).toInt())
+        bin.alpha = 0f
+        bin.setOnDragListener { view, event ->
+            when (event.action) {
+                DragEvent.ACTION_DRAG_STARTED -> view.alpha = 1f
+                DragEvent.ACTION_DRAG_ENDED -> view.alpha = 0f
+                DragEvent.ACTION_DROP -> {
+                    val state = event.localState
+                    post { if (state is Int) onRemove(state) }
+                }
+            }
+            true
+        }
+        addView(bin, LayoutParams(-1, -2))
+        addView(grid, LayoutParams(-1, 0, 1f))
+        val side = (16 * d).toInt()
+        addView(dock, LayoutParams(-1, (76 * d).toInt()).apply { setMargins(side, 0, side, (10 * d).toInt()) })
+        listen(grid, 0)
+        listen(dock, SlotLayout.GRID)
+    }
+
+    private fun listen(target: Grid, first: Int) {
+        target.setOnDragListener { _, event ->
+            if (event.action == DragEvent.ACTION_DROP) {
+                val state = event.localState
+                val card = if (state is Int) model?.widget(state) else null
+                val w = card?.w ?: 1
+                val h = card?.h ?: 1
+                val col = (event.x / target.width * 4 - w / 2f).roundToInt().coerceIn(0, 4 - w)
+                val row = (event.y / target.height * target.rows - h / 2f).roundToInt()
+                    .coerceIn(0, maxOf(0, target.rows - h))
+                val slot = first + row * 4 + col
+                post { if (state is Int) onMove(state, slot) else if (state is String) onDropApp(state, slot) }
+            }
+            true
+        }
+    }
+
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) downY = event.y
+        val swiped = event.actionMasked == MotionEvent.ACTION_MOVE && downY - event.y > 48 * d
+        if (swiped) onSwipeUp()
+        return swiped
+    }
+
+    fun bind(layout: SlotLayout, apps: Map<String, AppEntry>) {
+        model = layout
+        grid.removeAllViews()
+        dock.removeAllViews()
+        for (slot in 0 until SlotLayout.SIZE) {
+            val docked = slot >= SlotLayout.GRID
+            val card = layout.widget(slot)
+            val view: View = if (card != null) cardView(slot, card) else {
+                val names = layout.apps(slot)
+                val found = names.mapNotNull { apps[it] }
+                if (found.isEmpty()) continue
+                val folder = names.size > 1
+                val label = if (docked) null else if (folder) "Folder" else found[0].label
+                appItem(context, if (folder) folderIcon(found) else found[0].icon, label, iconPx).apply {
+                    gravity = Gravity.CENTER
+                    setOnClickListener { if (folder) onFolder(slot) else onLaunch(found[0].component) }
+                }
+            }
+            view.setOnLongClickListener { it.startDragAndDrop(null, View.DragShadowBuilder(it), slot, 0) }
+            if (docked) dock.addView(view, Grid.Cell(slot - SlotLayout.GRID, 0, 1, 1))
+            else grid.addView(view, Grid.Cell(slot % 4, slot / 4, card?.w ?: 1, card?.h ?: 1))
+        }
+    }
+
+    private fun cardView(slot: Int, card: Card): View {
+        val content = widgetContent(context, card)
+        content.background = glass?.let { GlassDrawable(content, it, Glass.SCALE, 22 * d, 0x26FFFFFF, true) }
+            ?: context.getDrawable(R.drawable.bg_glass_card)
+        val frame = FrameLayout(context)
+        val pad = (6 * d).toInt()
+        frame.setPadding(pad, pad, pad, pad)
+        frame.addView(content)
+        frame.setOnClickListener { onWidgetTap(slot) }
+        return frame
+    }
+
+    private fun folderIcon(apps: List<AppEntry>): Bitmap {
+        val out = Bitmap.createBitmap(iconPx, iconPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        paint.color = 0x55FFFFFF
+        val r = iconPx * 0.28f
+        canvas.drawRoundRect(0f, 0f, iconPx.toFloat(), iconPx.toFloat(), r, r, paint)
+        paint.color = Color.WHITE
+        val gap = iconPx / 12
+        val mini = (iconPx - gap * 3) / 2
+        apps.take(4).forEachIndexed { i, app ->
+            val x = gap + (i % 2) * (mini + gap)
+            val y = gap + (i / 2) * (mini + gap)
+            canvas.drawBitmap(app.icon, null, Rect(x, y, x + mini, y + mini), paint)
+        }
+        return out
+    }
+}

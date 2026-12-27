@@ -31,6 +31,42 @@ import dev.orogin.lumenhome.core.diag.PerfOverlayHost
 class HomeActivity : Activity() {
     private var board: HomeBoard? = null
 
+    private fun note(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    private fun addWidget() {
+        val names = arrayOf("Clock", "Battery", "Weather")
+        AlertDialog.Builder(this).setItems(names) { _, i ->
+            if (slots.addWidget(names[i].lowercase())) save() else note("No space for a card")
+        }.show()
+    }
+
+    private fun widgetMenu(slot: Int) {
+        val type = slots.widget(slot)?.type ?: return
+        val options = if (type == "weather") arrayOf("Resize", "Remove", "Set city") else arrayOf("Resize", "Remove")
+        AlertDialog.Builder(this).setItems(options) { _, i ->
+            when (i) {
+                0 -> if (slots.resize(slot)) save() else note("No room to resize")
+                1 -> { slots.remove(slot); save() }
+                else -> askCity()
+            }
+        }.show()
+    }
+
+    private fun askCity() {
+        val field = android.widget.EditText(this)
+        field.hint = "City name"
+        field.setSingleLine()
+        AlertDialog.Builder(this).setTitle("Weather city").setMessage("Data: Open-Meteo.com").setView(field)
+            .setPositiveButton("Save") { _, _ ->
+                val name = field.text.toString().trim()
+                val context = applicationContext
+                kotlin.concurrent.thread {
+                    val ok = runCatching { Weather.setCity(context, name) }.getOrDefault(false)
+                    runOnUiThread { if (ok) board?.bind(slots, appsByKey) else note("City not found or offline") }
+                }
+            }.show()
+    }
+
     private fun dragFromDrawer(view: View, app: AppEntry) {
         val shadow = View.DragShadowBuilder(view)
         closeDrawer()
@@ -53,6 +89,7 @@ class HomeActivity : Activity() {
             val (sharp, blur) = Glass.load(context, size.x, size.y)
             AppExecutors.runOnMain {
                 if (!isDestroyed) {
+                    board?.glass = blur; board?.bind(slots, appsByKey)
                     window.setBackgroundDrawable(GlassDrawable(window.decorView, sharp, 1f, 0f, 0x22000000, false))
                     board?.dock?.let { it.background = GlassDrawable(it, blur, Glass.SCALE, 28 * d, 0x26FFFFFF, true) }
                     drawer?.let { it.background = GlassDrawable(it, blur, Glass.SCALE, 0f, 0x99000000.toInt(), false) }
@@ -132,6 +169,7 @@ class HomeActivity : Activity() {
         })
         home.setOnTouchListener { _, event -> gestures.onTouchEvent(event) }
         home.onSwipeUp = { openDrawer() }
+        home.onWidgetTap = { widgetMenu(it) }
         home.onDropApp = { app, slot -> slots.place(app, slot); save() }
         val adapterForList = AppAdapter(iconPx, { launchApp(it.component) }, { view, app -> dragFromDrawer(view, app) })
         val list = RecyclerView(this).apply {
@@ -204,8 +242,8 @@ class HomeActivity : Activity() {
 
     private fun showMenu() {
         AlertDialog.Builder(this)
-            .setItems(arrayOf("Diagnostics", "Change default launcher", "MIUI setup", "Change wallpaper")) { _, which ->
-                when (which) { 0 -> startActivity(Intent(this, MainActivity::class.java)); 1 -> openHomeSettings(); 2 -> startActivity(Intent(this, MiuiSetupActivity::class.java)); else -> pickWallpaper() }
+            .setItems(arrayOf("Diagnostics", "Change default launcher", "MIUI setup", "Change wallpaper", "Add widget")) { _, which ->
+                when (which) { 0 -> startActivity(Intent(this, MainActivity::class.java)); 1 -> openHomeSettings(); 2 -> startActivity(Intent(this, MiuiSetupActivity::class.java)); 3 -> pickWallpaper(); else -> addWidget() }
             }
             .show()
     }
