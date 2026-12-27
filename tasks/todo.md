@@ -325,3 +325,7 @@ Three-pass box blur used in place of StackBlur.
 - [ ] CI green
 - [ ] Wallpaper change; dock and search glass align
 - [ ] Make, open and empty a folder; survives reboot
+
+## 0.3.1
+- [ ] CI green
+- [ ] Drag from drawer to grid, dock and folder

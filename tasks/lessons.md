@@ -58,3 +58,9 @@
 - **Cause**: MiuiSetupActivity was inserted into the manifest twice.
 - **Fix**: Removed both, added one.
 - **Rule**: Make patch commands safe to run twice.
+
+### 2026-12-27 - Drawer long-press auto-placed apps
+- **Problem**: Apps jumped to the first free slot; a repeat showed "Already on home".
+- **Cause**: Long-press added the app instead of starting a drag.
+- **Fix**: Drag from drawer to any slot; existing apps move.
+- **Rule**: Home placement is drag and drop.

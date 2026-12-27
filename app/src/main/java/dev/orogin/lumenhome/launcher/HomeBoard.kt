@@ -39,6 +39,7 @@ class HomeBoard(
     private val cells = arrayOfNulls<LinearLayout>(SlotLayout.SIZE)
     val dock: LinearLayout
     var onSwipeUp: () -> Unit = {}
+    var onDropApp: (String, Int) -> Unit = { _, _ -> }
     private var downY = 0f
 
     init {
@@ -61,8 +62,8 @@ class HomeBoard(
                 DragEvent.ACTION_DRAG_STARTED -> view.alpha = 1f
                 DragEvent.ACTION_DRAG_ENDED -> view.alpha = 0f
                 DragEvent.ACTION_DROP -> {
-                    val from = event.localState as Int
-                    post { onRemove(from) }
+                    val state = event.localState
+                    post { if (state is Int) onRemove(state) }
                 }
             }
             true
@@ -91,8 +92,8 @@ class HomeBoard(
             cell.gravity = Gravity.CENTER
             cell.setOnDragListener { _, event ->
                 if (event.action == DragEvent.ACTION_DROP) {
-                    val from = event.localState as Int
-                    post { onMove(from, slot) }
+                    val state = event.localState
+                    post { if (state is Int) onMove(state, slot) else onDropApp(state as String, slot) }
                 }
                 true
             }

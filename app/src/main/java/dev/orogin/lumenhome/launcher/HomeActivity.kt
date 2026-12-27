@@ -30,6 +30,11 @@ import dev.orogin.lumenhome.core.diag.PerfOverlayHost
 
 class HomeActivity : Activity() {
     private var board: HomeBoard? = null
+
+    private fun dragFromDrawer(view: View, app: AppEntry) {
+        view.startDragAndDrop(null, View.DragShadowBuilder(view), app.component.flattenToString(), 0)
+        board?.post { closeDrawer() }
+    }
     private var folder: FolderView? = null
 
     private fun openFolder(slot: Int) {
@@ -126,7 +131,8 @@ class HomeActivity : Activity() {
         })
         home.setOnTouchListener { _, event -> gestures.onTouchEvent(event) }
         home.onSwipeUp = { openDrawer() }
-        val adapterForList = AppAdapter(iconPx, { launchApp(it.component) }, { addToHome(it) })
+        home.onDropApp = { app, slot -> slots.place(app, slot); save() }
+        val adapterForList = AppAdapter(iconPx, { launchApp(it.component) }, { view, app -> dragFromDrawer(view, app) })
         val list = RecyclerView(this).apply {
             layoutManager = GridLayoutManager(this@HomeActivity, 4)
             adapter = adapterForList
@@ -169,15 +175,6 @@ class HomeActivity : Activity() {
         board?.bind(slots, appsByKey)
     }
 
-    private fun addToHome(app: AppEntry) {
-        val added = slots.add(app.component.flattenToString())
-        if (added) {
-            save()
-            closeDrawer()
-        }
-        val message = if (added) "Added to home" else "Already on home, or home is full"
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-    }
 
     private fun openDrawer() {
         val list = drawer ?: return

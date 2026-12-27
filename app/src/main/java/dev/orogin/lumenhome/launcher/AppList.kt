@@ -17,7 +17,7 @@ import androidx.recyclerview.widget.RecyclerView
 
 class AppEntry(val label: String, val component: ComponentName, val icon: Bitmap)
 
-class AppAdapter(private val iconPx: Int, private val onClick: (AppEntry) -> Unit, private val onLongClick: (AppEntry) -> Unit) :
+class AppAdapter(private val iconPx: Int, private val onClick: (AppEntry) -> Unit, private val onLongClick: (View, AppEntry) -> Unit) :
     RecyclerView.Adapter<AppAdapter.Holder>() {
 
     var apps: List<AppEntry> = emptyList()
@@ -55,7 +55,7 @@ class AppAdapter(private val iconPx: Int, private val onClick: (AppEntry) -> Uni
         }
         root.setOnLongClickListener {
             val i = holder.bindingAdapterPosition
-            if (i != RecyclerView.NO_POSITION) onLongClick(apps[i])
+            if (i != RecyclerView.NO_POSITION) onLongClick(it, apps[i])
             true
         }
         return holder

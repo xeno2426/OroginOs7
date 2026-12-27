@@ -13,6 +13,13 @@ class SlotLayout(text: String = "") {
     }
 
     operator fun get(slot: Int): String? = slots[slot]
+
+    /** Puts an app from the drawer on [slot], moving it if it is already on home. */
+    fun place(app: String, slot: Int) {
+        if (app in apps(slot) || apps(slot).size >= 9) return
+        for (i in 0 until SIZE) if (app in apps(i)) put(i, apps(i) - app)
+        put(slot, apps(slot) + app)
+    }
     fun apps(slot: Int): List<String> = slots[slot]?.split('|') ?: emptyList()
 
     private fun put(slot: Int, apps: List<String>) {
