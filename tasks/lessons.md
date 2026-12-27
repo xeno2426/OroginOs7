@@ -68,5 +68,11 @@
 ### 2026-12-27 - Drop from drawer ignored
 - **Problem**: Dragged drawer apps disappeared on drop.
 - **Cause**: Likely: drag started with the drawer visible, so the hidden drawer still received the drop.
-- **Fix**: Close the drawer before starting the drag. Awaiting device check.
+- **Fix**: Close the drawer before starting the drag. Confirmed on device in 0.3.2.
 - **Rule**: Hide overlays before starting a drag meant for views below.
+
+### 2026-12-26 - Tag push started no build
+- **Problem**: The first v0.1.1 tag push created no Actions run.
+- **Cause**: Unverified (the workflow was added in the same push).
+- **Fix**: `gh workflow run build.yml --ref <tag>`.
+- **Rule**: After every tag push, check `gh run list`.

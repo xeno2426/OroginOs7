@@ -130,3 +130,20 @@ Cannot all be programmatically read accurately on MIUI 12 without hidden APIs â€
 | **Debug keystore** | Fixed `keystore/debug.keystore` committed in private repo | Required so sideloaded APK updates across Codespace sessions keep the same signature and preserve user layout/permissions. Never use for public store distribution. |
 | **User-facing branding** | Working name **Lumen Home**, package `dev.orogin.lumenhome`, original assets only | Zero Vivo/OriginOS icons, fonts, wallpapers, or trademarks. Name/package can be adjusted before Phase 0 code if preferred. |
 | **Phase 0 perf overlay** | In-activity `PerfOverlayView` (no overlay permission yet) | Keeps Phase 0 minimal and zero-permission; optional cross-app toggle can attach to `SYSTEM_ALERT_WINDOW` when Phase 4 introduces overlay permission. |
+## 5. Current Implementation (0.3.2) - overrides sections 1-4 where they differ
+
+Package `launcher/`:
+- HomeActivity: home, drawer, menu, wallpaper picking, recovery screen
+- HomeBoard.kt: grid, dock, drag targets, swipe up, FolderView
+- DrawerView, AppList.kt: search field and app adapter
+- AppLoader.kt: app query, PNG icon cache, search ranking
+- SlotLayout: slots 0-19 grid, 20-23 dock; folders are keys joined by '|', max 9
+- Glass.kt: wallpaper copy, box blur, GlassDrawable
+- MiuiSetupActivity: Autostart and battery links
+
+Decisions:
+- Layout lives in SharedPreferences `lumen_layout`, not AtomicJsonStore.
+- Three-pass box blur at 1/4 size instead of StackBlur; recomputed on each launcher start, no disk cache.
+- HomeActivity draws the wallpaper itself; glass samples by window position.
+- Recovery is inside HomeActivity to avoid a HOME relaunch loop.
+- Clock is a framework TextClock until Phase 3.
