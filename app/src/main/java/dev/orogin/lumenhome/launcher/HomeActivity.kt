@@ -31,26 +31,56 @@ import dev.orogin.lumenhome.core.diag.PerfOverlayHost
 class HomeActivity : Activity() {
     private var board: HomeBoard? = null
 
+    private fun widgetMenu(slot: Int) {
+        val type = slots.widget(slot)?.type ?: return
+        val options = when (type) {
+            "weather" -> arrayOf("Remove", "Set city")
+            "photo" -> arrayOf("Remove", "Change photo")
+            else -> arrayOf("Remove")
+        }
+        AlertDialog.Builder(this).setItems(options) { _, i ->
+            when {
+                i == 0 -> { slots.remove(slot); save() }
+                type == "weather" -> askCity()
+                else -> pickPhoto()
+            }
+        }.show()
+    }
+
+    private fun pickPhoto() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+        runCatching { startActivityForResult(intent, 2) }
+    }
+
+    private fun savePhotoFrom(uri: android.net.Uri) {
+        val context = applicationContext
+        AppExecutors.io.execute {
+            val ok = runCatching {
+                val source = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
+                val photo = android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    val s = minOf(1f, 720f / maxOf(info.size.width, info.size.height))
+                    decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                    decoder.setTargetSize(
+                        (info.size.width * s).toInt().coerceAtLeast(1),
+                        (info.size.height * s).toInt().coerceAtLeast(1))
+                }
+                java.io.File(context.filesDir, "photo.jpg").outputStream().use {
+                    photo.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it)
+                }
+            }.isSuccess
+            AppExecutors.runOnMain { if (ok) board?.bind(slots, appsByKey) else note("Can't use that image") }
+        }
+    }
+
     private fun note(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     private fun addWidget() {
-        val names = arrayOf("Clock", "Battery", "Weather")
+        val names = arrayOf("Clock", "Battery", "Weather", "Photo")
         AlertDialog.Builder(this).setItems(names) { _, i ->
             if (slots.addWidget(names[i].lowercase())) save() else note("No space for a card")
         }.show()
     }
 
-    private fun widgetMenu(slot: Int) {
-        val type = slots.widget(slot)?.type ?: return
-        val options = if (type == "weather") arrayOf("Resize", "Remove", "Set city") else arrayOf("Resize", "Remove")
-        AlertDialog.Builder(this).setItems(options) { _, i ->
-            when (i) {
-                0 -> if (slots.resize(slot)) save() else note("No room to resize")
-                1 -> { slots.remove(slot); save() }
-                else -> askCity()
-            }
-        }.show()
-    }
 
     private fun askCity() {
         val field = android.widget.EditText(this)
@@ -108,6 +138,7 @@ class HomeActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data ?: return
+        if (requestCode == 2 && resultCode == RESULT_OK) { savePhotoFrom(uri); return }
         if (requestCode != 1 || resultCode != RESULT_OK) return
         val size = screenSize()
         val context = applicationContext
@@ -170,6 +201,7 @@ class HomeActivity : Activity() {
         home.setOnTouchListener { _, event -> gestures.onTouchEvent(event) }
         home.onSwipeUp = { openDrawer() }
         home.onWidgetTap = { widgetMenu(it) }
+        home.onResize = { from, to, w, h -> slots.setBounds(from, to, w, h); save() }
         home.onDropApp = { app, slot -> slots.place(app, slot); save() }
         val adapterForList = AppAdapter(iconPx, { launchApp(it.component) }, { view, app -> dragFromDrawer(view, app) })
         val list = RecyclerView(this).apply {
@@ -227,6 +259,7 @@ class HomeActivity : Activity() {
     private fun closeDrawer() {
         drawer?.reset()
         folder?.close()
+        board?.clearFrame()
         drawer?.animate()?.cancel()
         drawer?.visibility = View.GONE
     }

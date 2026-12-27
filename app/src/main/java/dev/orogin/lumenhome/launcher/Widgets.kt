@@ -15,72 +15,6 @@ import java.util.Date
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
-fun widgetContent(context: Context, card: Card): View = when (card.type) {
-    "battery" -> BatteryCard(context)
-    "weather" -> WeatherCard(context)
-    else -> column(context).apply {
-        addView(TextClock(context).also { style(it, if (card.h > 1) 42f else 30f) })
-        addView(TextClock(context).also {
-            it.format12Hour = "EEE, d MMM"
-            it.format24Hour = "EEE, d MMM"
-            style(it, 14f)
-        })
-    }
-}
-
-private fun column(context: Context) = LinearLayout(context).apply {
-    orientation = LinearLayout.VERTICAL
-    gravity = Gravity.CENTER
-}
-
-private fun style(view: TextView, size: Float) {
-    view.textSize = size
-    view.gravity = Gravity.CENTER
-    view.setTextColor(Color.WHITE)
-    view.setShadowLayer(4f, 0f, 1f, Color.BLACK)
-}
-
-class BatteryCard(context: Context) : LinearLayout(context) {
-    private val label = TextView(context)
-    private val bar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal)
-    private var listening = false
-    private val receiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, intent: Intent) {
-            val percent = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 /
-                intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-            val charging = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
-            label.text = "$percent%" + if (charging) "\nCharging" else "\nBattery"
-            bar.progress = percent
-        }
-    }
-
-    init {
-        orientation = VERTICAL
-        gravity = Gravity.CENTER
-        setPadding(32, 16, 32, 16)
-        style(label, 18f)
-        addView(label)
-        addView(bar, LayoutParams(-1, -2))
-    }
-
-    private fun listen(on: Boolean) {
-        if (on == listening) return
-        listening = on
-        if (on) context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        else context.unregisterReceiver(receiver)
-    }
-
-    override fun onWindowVisibilityChanged(visibility: Int) {
-        super.onWindowVisibilityChanged(visibility)
-        listen(visibility == View.VISIBLE)
-    }
-
-    override fun onDetachedFromWindow() {
-        listen(false)
-        super.onDetachedFromWindow()
-    }
-}
-
 class WeatherCard(context: Context) : LinearLayout(context) {
     private val label = TextView(context)
 
@@ -88,7 +22,7 @@ class WeatherCard(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER
         style(label, 16f)
         addView(label)
-        label.text = Weather.summary(context)
+        label.text = bigTemp(Weather.summary(context))
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
@@ -97,7 +31,7 @@ class WeatherCard(context: Context) : LinearLayout(context) {
         val app = context.applicationContext
         thread {
             runCatching { Weather.refresh(app) }
-            post { label.text = Weather.summary(app) }
+            post { label.text = bigTemp(Weather.summary(app)) }
         }
     }
 }

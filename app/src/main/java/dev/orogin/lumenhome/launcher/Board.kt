@@ -5,6 +5,7 @@ import android.graphics.*
 import android.view.*
 import android.widget.*
 import dev.orogin.lumenhome.R
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class Grid(context: Context, val rows: Int) : ViewGroup(context) {
@@ -50,6 +51,27 @@ class HomeBoard(
     var glass: Bitmap? = null
     private var model: SlotLayout? = null
     private var downY = 0f
+    var onResize: (Int, Int, Int, Int) -> Unit = { _, _, _, _ -> }
+    private var frame: ResizeFrame? = null
+    private var startX = 0f
+    private var startY = 0f
+
+    fun showFrame(slot: Int) {
+        clearFrame()
+        val card = model?.widget(slot) ?: return
+        val view = grid.findViewWithTag<View>(slot) ?: return
+        val outline = ResizeFrame(context, grid, view, slot, card,
+            { to, w, h -> model?.fits(to, w, h, slot) == true },
+            { to, w, h -> post { onResize(slot, to, w, h); showFrame(to) } },
+            { clearFrame() })
+        grid.addView(outline, Grid.Cell(slot % 4, slot / 4, card.w, card.h))
+        frame = outline
+    }
+
+    fun clearFrame() {
+        frame?.let { grid.removeView(it) }
+        frame = null
+    }
 
     init {
         orientation = VERTICAL
@@ -80,6 +102,7 @@ class HomeBoard(
 
     private fun listen(target: Grid, first: Int) {
         target.setOnDragListener { _, event ->
+            if (event.action == DragEvent.ACTION_DRAG_STARTED) { startX = event.x; startY = event.y }
             if (event.action == DragEvent.ACTION_DROP) {
                 val state = event.localState
                 val card = if (state is Int) model?.widget(state) else null
@@ -89,13 +112,21 @@ class HomeBoard(
                 val row = (event.y / target.height * target.rows - h / 2f).roundToInt()
                     .coerceIn(0, maxOf(0, target.rows - h))
                 val slot = first + row * 4 + col
-                post { if (state is Int) onMove(state, slot) else if (state is String) onDropApp(state, slot) }
+                val still = card != null && abs(event.x - startX) + abs(event.y - startY) < 24 * d
+                post { if (still) showFrame(state as Int) else if (state is Int) onMove(state, slot) else if (state is String) onDropApp(state, slot) }
             }
             true
         }
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        frame?.let {
+            val area = Rect()
+            it.getGlobalVisibleRect(area)
+            if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+                !area.contains(event.rawX.toInt(), event.rawY.toInt())) clearFrame()
+        }
+        if (frame != null) return false
         if (event.actionMasked == MotionEvent.ACTION_DOWN) downY = event.y
         val swiped = event.actionMasked == MotionEvent.ACTION_MOVE && downY - event.y > 48 * d
         if (swiped) onSwipeUp()
@@ -103,7 +134,7 @@ class HomeBoard(
     }
 
     fun bind(layout: SlotLayout, apps: Map<String, AppEntry>) {
-        model = layout
+        model = layout; frame = null
         grid.removeAllViews()
         dock.removeAllViews()
         for (slot in 0 until SlotLayout.SIZE) {
@@ -121,6 +152,7 @@ class HomeBoard(
                 }
             }
             view.setOnLongClickListener { it.startDragAndDrop(null, View.DragShadowBuilder(it), slot, 0) }
+            view.tag = slot
             if (docked) dock.addView(view, Grid.Cell(slot - SlotLayout.GRID, 0, 1, 1))
             else grid.addView(view, Grid.Cell(slot % 4, slot / 4, card?.w ?: 1, card?.h ?: 1))
         }

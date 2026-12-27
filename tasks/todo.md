@@ -195,3 +195,8 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 - [ ] CI green
 - [ ] Add, move, resize, remove cards; survives reboot
 - [ ] Battery updates on charger; weather city loads
+
+## 0.4.1
+- [ ] CI green
+- [ ] Resize handles, restyled cards, photo card
+- [ ] Next: widget gallery

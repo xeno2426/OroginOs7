@@ -32,7 +32,7 @@ class SlotLayout(text: String = "") {
             slot / COLUMNS in it / COLUMNS until it / COLUMNS + card.h
     } ?: slot
 
-    private fun fits(slot: Int, w: Int, h: Int, ignore: Int = -1): Boolean {
+    fun fits(slot: Int, w: Int, h: Int, ignore: Int = -1): Boolean {
         if (slot >= GRID || slot % COLUMNS + w > COLUMNS || slot / COLUMNS + h > ROWS) return false
         return (0 until h).all { row ->
             (0 until w).all { col ->
@@ -59,6 +59,13 @@ class SlotLayout(text: String = "") {
         val free = freeSlot(2, 1) ?: return false
         slots[free] = "#$type#2#1"
         return true
+    }
+
+    fun setBounds(from: Int, to: Int, w: Int, h: Int) {
+        val card = widget(from) ?: return
+        if (!fits(to, w, h, from)) return
+        slots[from] = null
+        slots[to] = "#${card.type}#$w#$h"
     }
 
     fun resize(slot: Int): Boolean {
