@@ -30,6 +30,52 @@ import dev.orogin.lumenhome.core.diag.PerfOverlayHost
 
 class HomeActivity : Activity() {
     private var board: HomeBoard? = null
+    private var folder: FolderView? = null
+
+    private fun openFolder(slot: Int) {
+        folder?.open(slot, slots.apps(slot).mapNotNull { appsByKey[it] })
+    }
+
+    private fun screenSize() = android.graphics.Point().also { windowManager.defaultDisplay.getRealSize(it) }
+
+    private fun applyGlass() {
+        window.statusBarColor = Color.TRANSPARENT
+        val size = screenSize()
+        val context = applicationContext
+        val d = resources.displayMetrics.density
+        AppExecutors.io.execute {
+            val (sharp, blur) = Glass.load(context, size.x, size.y)
+            AppExecutors.runOnMain {
+                if (!isDestroyed) {
+                    window.setBackgroundDrawable(GlassDrawable(window.decorView, sharp, 1f, 0f, 0x22000000, false))
+                    board?.dock?.let { it.background = GlassDrawable(it, blur, Glass.SCALE, 28 * d, 0x26FFFFFF, true) }
+                    drawer?.let { it.background = GlassDrawable(it, blur, Glass.SCALE, 0f, 0x99000000.toInt(), false) }
+                    drawer?.search?.let { it.background = GlassDrawable(it, blur, Glass.SCALE, 20 * d, 0x26FFFFFF, true) }
+                    folder?.panel?.let { it.background = GlassDrawable(it, blur, Glass.SCALE, 26 * d, 0x33FFFFFF, true) }
+                }
+            }
+        }
+    }
+
+    private fun pickWallpaper() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+        runCatching { startActivityForResult(intent, 1) }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data ?: return
+        if (requestCode != 1 || resultCode != RESULT_OK) return
+        val size = screenSize()
+        val context = applicationContext
+        AppExecutors.io.execute {
+            val ok = runCatching { Glass.save(context, uri, size.x, size.y) }.isSuccess
+            AppExecutors.runOnMain {
+                if (ok) applyGlass() else Toast.makeText(this, "Can't use that image", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private var drawer: DrawerView? = null
     private var appAdapter: AppAdapter? = null
     private var perf: PerfOverlayHost? = null
@@ -67,7 +113,8 @@ class HomeActivity : Activity() {
         val home = HomeBoard(
             this, iconPx, ::launchApp,
             { from, to -> slots.move(from, to); save() },
-            { slot -> slots.remove(slot); save() }
+            { slot -> slots.remove(slot); save() },
+            { slot -> openFolder(slot) }
         )
         val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
@@ -85,18 +132,19 @@ class HomeActivity : Activity() {
             adapter = adapterForList
             setHasFixedSize(true)
             setPadding((8 * d).toInt(), 0, (8 * d).toInt(), 0)
-            setBackgroundColor(getColor(R.color.bg_canvas))
             visibility = View.GONE
         }
         board = home
         appAdapter = adapterForList
         val panel = DrawerView(this, list, adapterForList) { launchApp(it.component) }; drawer = panel
+        val folderView = FolderView(this, iconPx, ::launchApp) { slot, app -> slots.takeOut(slot, app); save() }; folder = folderView
         setContentView(FrameLayout(this).apply {
             fitsSystemWindows = true
             addView(home)
-            addView(panel)
+            addView(panel); addView(folderView)
         })
         perf = PerfOverlayHost(this)
+        applyGlass()
         launcherApps = getSystemService(LauncherApps::class.java).also { it.registerCallback(packageCallback) }
         reload()
     }
@@ -136,13 +184,13 @@ class HomeActivity : Activity() {
         if (list.visibility == View.VISIBLE) return
         list.scrollToPosition(0)
         list.alpha = 0f
-        list.translationY = 80 * resources.displayMetrics.density
         list.visibility = View.VISIBLE
         list.animate().alpha(1f).translationY(0f).setDuration(180).start()
     }
 
     private fun closeDrawer() {
         drawer?.reset()
+        folder?.close()
         drawer?.animate()?.cancel()
         drawer?.visibility = View.GONE
     }
@@ -158,8 +206,8 @@ class HomeActivity : Activity() {
 
     private fun showMenu() {
         AlertDialog.Builder(this)
-            .setItems(arrayOf("Diagnostics", "Change default launcher", "MIUI setup")) { _, which ->
-                when (which) { 0 -> startActivity(Intent(this, MainActivity::class.java)); 1 -> openHomeSettings(); else -> startActivity(Intent(this, MiuiSetupActivity::class.java)) }
+            .setItems(arrayOf("Diagnostics", "Change default launcher", "MIUI setup", "Change wallpaper")) { _, which ->
+                when (which) { 0 -> startActivity(Intent(this, MainActivity::class.java)); 1 -> openHomeSettings(); 2 -> startActivity(Intent(this, MiuiSetupActivity::class.java)); else -> pickWallpaper() }
             }
             .show()
     }

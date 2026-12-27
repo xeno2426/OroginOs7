@@ -319,3 +319,9 @@ Verified on device (1b): home grid, dock and swipe gestures work.
 - [ ] Icons load after reboot
 - [ ] MIUI setup links open
 Phase 1 complete: 1c build (0.2.3-phase1c) confirmed working on Redmi 9i.
+
+## Phase 2 (0.3.0-phase2)
+Three-pass box blur used in place of StackBlur.
+- [ ] CI green
+- [ ] Wallpaper change; dock and search glass align
+- [ ] Make, open and empty a folder; survives reboot

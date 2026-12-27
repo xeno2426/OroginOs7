@@ -19,7 +19,7 @@ class DrawerView(
     private val onLaunch: (AppEntry) -> Unit
 ) : LinearLayout(context) {
 
-    private val search = EditText(context)
+    val search = EditText(context)
 
     var apps: List<AppEntry> = emptyList()
         set(value) {
