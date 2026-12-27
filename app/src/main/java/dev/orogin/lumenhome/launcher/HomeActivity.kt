@@ -32,8 +32,9 @@ class HomeActivity : Activity() {
     private var board: HomeBoard? = null
 
     private fun dragFromDrawer(view: View, app: AppEntry) {
-        view.startDragAndDrop(null, View.DragShadowBuilder(view), app.component.flattenToString(), 0)
-        board?.post { closeDrawer() }
+        val shadow = View.DragShadowBuilder(view)
+        closeDrawer()
+        board?.startDragAndDrop(null, shadow, app.component.flattenToString(), 0)
     }
     private var folder: FolderView? = null
 

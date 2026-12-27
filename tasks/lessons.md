@@ -64,3 +64,9 @@
 - **Cause**: Long-press added the app instead of starting a drag.
 - **Fix**: Drag from drawer to any slot; existing apps move.
 - **Rule**: Home placement is drag and drop.
+
+### 2026-12-27 - Drop from drawer ignored
+- **Problem**: Dragged drawer apps disappeared on drop.
+- **Cause**: Likely: drag started with the drawer visible, so the hidden drawer still received the drop.
+- **Fix**: Close the drawer before starting the drag. Awaiting device check.
+- **Rule**: Hide overlays before starting a drag meant for views below.
