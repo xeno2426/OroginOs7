@@ -10,12 +10,11 @@ Kotlin, Android Views and Canvas. No Compose, WebView, AppWidgetHost or RenderSc
 Target: Redmi 9i, Android 10, MIUI 12, 32-bit armeabi-v7a, 720x1600, not rooted.
 minSdk 29, targetSdk 29. Original assets and names only.
 
-## State: 0.4.1-phase3 (versionCode 11)
+## State: 0.4.2-phase3 (versionCode 12)
 Seen working on device: home, drawer, search, swipe up, crash recovery, grid, dock,
 folders, drag from drawer, wallpaper, glass, reboot persistence,
 clock/battery/weather cards.
-Broken: the widget resize outline does not appear or work.
-Not verified: photo card, restyled cards.
+Not verified on device: widget resize outline and drag-after-long-press (verified on API 29 emulator), photo card, restyled cards.
 
 ## Code map (app/src/main/java/dev/orogin/lumenhome/launcher)
 - HomeActivity: home, drawer, menus, widget menu, image pickers, recovery screen

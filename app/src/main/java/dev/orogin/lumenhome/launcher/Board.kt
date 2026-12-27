@@ -5,7 +5,6 @@ import android.graphics.*
 import android.view.*
 import android.widget.*
 import dev.orogin.lumenhome.R
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class Grid(context: Context, val rows: Int) : ViewGroup(context) {
@@ -53,8 +52,7 @@ class HomeBoard(
     private var downY = 0f
     var onResize: (Int, Int, Int, Int) -> Unit = { _, _, _, _ -> }
     private var frame: ResizeFrame? = null
-    private var startX = 0f
-    private var startY = 0f
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     fun showFrame(slot: Int) {
         clearFrame()
@@ -102,7 +100,6 @@ class HomeBoard(
 
     private fun listen(target: Grid, first: Int) {
         target.setOnDragListener { _, event ->
-            if (event.action == DragEvent.ACTION_DRAG_STARTED) { startX = event.x; startY = event.y }
             if (event.action == DragEvent.ACTION_DROP) {
                 val state = event.localState
                 val card = if (state is Int) model?.widget(state) else null
@@ -112,8 +109,7 @@ class HomeBoard(
                 val row = (event.y / target.height * target.rows - h / 2f).roundToInt()
                     .coerceIn(0, maxOf(0, target.rows - h))
                 val slot = first + row * 4 + col
-                val still = card != null && abs(event.x - startX) + abs(event.y - startY) < 24 * d
-                post { if (still) showFrame(state as Int) else if (state is Int) onMove(state, slot) else if (state is String) onDropApp(state, slot) }
+                post { if (state is Int) onMove(state, slot) else if (state is String) onDropApp(state, slot) }
             }
             true
         }
@@ -151,10 +147,49 @@ class HomeBoard(
                     setOnClickListener { if (folder) onFolder(slot) else onLaunch(found[0].component) }
                 }
             }
-            view.setOnLongClickListener { it.startDragAndDrop(null, View.DragShadowBuilder(it), slot, 0) }
+            if (card != null) attachCardTouch(view, slot)
+            else view.setOnLongClickListener { it.startDragAndDrop(null, View.DragShadowBuilder(it), slot, 0) }
             view.tag = slot
             if (docked) dock.addView(view, Grid.Cell(slot - SlotLayout.GRID, 0, 1, 1))
             else grid.addView(view, Grid.Cell(slot % 4, slot / 4, card?.w ?: 1, card?.h ?: 1))
+        }
+    }
+
+    private fun attachCardTouch(view: View, slot: Int) {
+        var downX = 0f
+        var downY = 0f
+        var longPressed = false
+        var dragging = false
+        val slopSq = touchSlop * touchSlop
+        view.setOnLongClickListener {
+            longPressed = true
+            view.parent?.requestDisallowInterceptTouchEvent(true)
+            showFrame(slot)
+            true
+        }
+        view.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    longPressed = false
+                    dragging = false
+                }
+                MotionEvent.ACTION_MOVE -> if (longPressed && !dragging) {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (dx * dx + dy * dy > slopSq) {
+                        dragging = true
+                        clearFrame()
+                        v.startDragAndDrop(null, View.DragShadowBuilder(v), slot, 0)
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    longPressed = false
+                    dragging = false
+                }
+            }
+            false
         }
     }
 

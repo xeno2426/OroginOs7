@@ -1,7 +1,7 @@
 # Roadmap & Checklist - Lumen Home
 
-## Status (2026-12-27): 0.3.2-phase2, versionCode 9
-Phases 0, 1 and 2 work on the Redmi 9i. Next: Phase 3.
+## Status (2026-12-27): 0.4.2-phase3, versionCode 12
+Phases 0, 1 and 2 work on the Redmi 9i. Phase 3 resize fix built and verified on API 29 emulator; awaiting Redmi 9i confirmation.
 Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 
 ### Done and seen working on device
@@ -200,3 +200,8 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 - [ ] CI green
 - [ ] Resize handles, restyled cards, photo card
 - [ ] Next: widget gallery
+
+## 0.4.2-phase3
+- [x] Verified on API 29 emulator (720x1600): long-press outline, 4 handles, left/right/bottom resize, min 2x1, no overlap, tap inside/outside dismiss, drag-to-move after slop, short-tap widget menu, swipe-up drawer, drawer drag-and-drop, force-stop persistence
+- [ ] CI green (`v0.4.2-phase3`)
+- [ ] Awaiting Redmi 9i confirmation: resize outline & handles, drag-to-move, min 2x1, no overlap, reboot/update persistence, photo card, restyled cards

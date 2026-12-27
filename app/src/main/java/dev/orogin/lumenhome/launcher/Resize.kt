@@ -18,10 +18,14 @@ class ResizeFrame(
     private val dismiss: () -> Unit
 ) : View(context) {
     private val d = resources.displayMetrics.density
-    private var col = slot % 4
-    private var row = slot / 4
-    private var w = size.w
-    private var h = size.h
+    private val startCol = slot % 4
+    private val startRow = slot / 4
+    private val startW = size.w
+    private val startH = size.h
+    private var col = startCol
+    private var row = startRow
+    private var w = startW
+    private var h = startH
     private var edge = 0
     private val location = IntArray(2)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).also {
@@ -49,22 +53,42 @@ class ResizeFrame(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        val t = 32 * d
+        val tx = minOf(32 * d, width / 3f)
+        val ty = minOf(32 * d, height / 3f)
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> edge = when {
-                event.x < t -> 1
-                event.x > width - t -> 2
-                event.y < t -> 3
-                event.y > height - t -> 4
-                else -> 0
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                edge = when {
+                    event.x < tx -> 1
+                    event.x > width - tx -> 2
+                    event.y < ty -> 3
+                    event.y > height - ty -> 4
+                    else -> 0
+                }
             }
             MotionEvent.ACTION_MOVE -> if (edge != 0) drag(event.rawX, event.rawY)
-            MotionEvent.ACTION_UP -> if (edge == 0) dismiss() else commit(row * 4 + col, w, h)
+            MotionEvent.ACTION_UP -> {
+                val active = edge
+                edge = 0
+                if (active == 0) dismiss() else commit(row * 4 + col, w, h)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                if (edge != 0) {
+                    col = startCol
+                    row = startRow
+                    w = startW
+                    h = startH
+                    card.layoutParams = Grid.Cell(col, row, w, h)
+                    layoutParams = Grid.Cell(col, row, w, h)
+                }
+                edge = 0
+            }
         }
         return true
     }
 
     private fun drag(x: Float, y: Float) {
+        if (grid.width <= 0 || grid.height <= 0) return
         grid.getLocationOnScreen(location)
         val c = ((x - location[0]) / (grid.width / 4f)).roundToInt()
         val r = ((y - location[1]) / (grid.height / grid.rows.toFloat())).roundToInt()

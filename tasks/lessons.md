@@ -76,3 +76,9 @@
 - **Cause**: Unverified (the workflow was added in the same push).
 - **Fix**: `gh workflow run build.yml --ref <tag>`.
 - **Rule**: After every tag push, check `gh run list`.
+
+### 2026-12-27 - Widget Resize Outline Never Appeared
+- **Problem**: Long-pressing a card never displayed `ResizeFrame` or allowed resizing on device.
+- **Cause**: Verified in `Board.kt`: `listen(grid, 0)` and `listen(dock, SlotLayout.GRID)` shared the same `startX`/`startY` fields. Both listeners received `ACTION_DRAG_STARTED`, so `dock`'s dock-relative coordinates overwrote `grid`'s coordinates, causing the `still` check on grid drops to fail. In addition, `Resize.kt` lacked `requestDisallowInterceptTouchEvent(true)`, bounded hit zones, and `ACTION_CANCEL` revert.
+- **Fix**: Removed the shared `startX`/`startY`/`still` heuristic in `Board.kt`. Cards now open `ResizeFrame` on long-press (`requestDisallowInterceptTouchEvent(true)`) and only clear it / start drag-and-drop after moving past `scaledTouchSlop`. Hardened `Resize.kt` with `requestDisallowInterceptTouchEvent(true)`, bounded edge hit zones, zero-size guard, and `ACTION_CANCEL` preview revert. Verified in API 29 emulator (`720x1600`); awaiting Redmi 9i confirmation.
+- **Rule**: Do not infer stationary long-press from shared drag-event coordinates across multiple drop targets; show selection/resize state on long-press and escalate to drag only after exceeding `scaledTouchSlop`.

@@ -130,15 +130,18 @@ Cannot all be programmatically read accurately on MIUI 12 without hidden APIs â€
 | **Debug keystore** | Fixed `keystore/debug.keystore` committed in private repo | Required so sideloaded APK updates across Codespace sessions keep the same signature and preserve user layout/permissions. Never use for public store distribution. |
 | **User-facing branding** | Working name **Lumen Home**, package `dev.orogin.lumenhome`, original assets only | Zero Vivo/OriginOS icons, fonts, wallpapers, or trademarks. Name/package can be adjusted before Phase 0 code if preferred. |
 | **Phase 0 perf overlay** | In-activity `PerfOverlayView` (no overlay permission yet) | Keeps Phase 0 minimal and zero-permission; optional cross-app toggle can attach to `SYSTEM_ALERT_WINDOW` when Phase 4 introduces overlay permission. |
-## 5. Current Implementation (0.3.2) - overrides sections 1-4 where they differ
+## 5. Current Implementation (0.4.2-phase3) - overrides sections 1-4 where they differ
 
 Package `launcher/`:
-- HomeActivity: home, drawer, menu, wallpaper picking, recovery screen
-- HomeBoard.kt: grid, dock, drag targets, swipe up, FolderView
+- HomeActivity: home, drawer, menus, widget menu, wallpaper/photo pickers, recovery screen
+- Board.kt: Grid, HomeBoard (drag/drop, swipe up, card long-press resize / move-past-slop drag)
+- Resize.kt: ResizeFrame (4 diamond edge handles, cell snap, min 2x1, no overlap, ACTION_CANCEL revert)
+- HomeBoard.kt: appItem, FolderView
+- Cards.kt, Widgets.kt: clock, battery, Open-Meteo weather, photo cards
 - DrawerView, AppList.kt: search field and app adapter
 - AppLoader.kt: app query, PNG icon cache, search ranking
-- SlotLayout: slots 0-19 grid, 20-23 dock; folders are keys joined by '|', max 9
-- Glass.kt: wallpaper copy, box blur, GlassDrawable
+- SlotLayout.kt: slots 0-19 grid (4x5), 20-23 dock; folders joined by '|', max 9; cards `#type#w#h`
+- Glass.kt: wallpaper copy, three-pass box blur, GlassDrawable
 - MiuiSetupActivity: Autostart and battery links
 
 Decisions:
@@ -146,4 +149,5 @@ Decisions:
 - Three-pass box blur at 1/4 size instead of StackBlur; recomputed on each launcher start, no disk cache.
 - HomeActivity draws the wallpaper itself; glass samples by window position.
 - Recovery is inside HomeActivity to avoid a HOME relaunch loop.
-- Clock is a framework TextClock until Phase 3.
+- Card long-press opens `ResizeFrame`; moving past `scaledTouchSlop` clears it and starts drag-and-drop.
+- Manifest declares `INTERNET` only (no `ACCESS_NETWORK_STATE`, no location permissions).
