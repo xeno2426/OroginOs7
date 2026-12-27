@@ -15,8 +15,9 @@ Seen working on device: home, drawer, search, swipe up, crash recovery, grid, do
 folders, drag from drawer, wallpaper, glass, reboot persistence,
 clock/battery/weather cards, widget resize outline and drag-after-long-press (0.4.2),
 drawer Apps/Widgets tabs and widget gallery drag-and-drop (0.4.3),
-Task 3 look and two independent photo cards (0.4.4).
-Not verified on device: raw xxhdpi squircle icon filling (solid fill / scale-to-cover, `_sq2` cache) and stronger dock rim on dark wallpapers.
+Task 3 look and two independent photo cards (0.4.4),
+raw xxhdpi squircle icon filling across drawer/home/dock/folders (0.4.5).
+Not verified on device: stronger dock rim on dark wallpapers (0.4.5), 6dp icon-to-label gap polish.
 
 ## Code map (app/src/main/java/dev/orogin/lumenhome/launcher)
 - HomeActivity: home, drawer, menus, image pickers (`pending_photo_id` in prefs), legacy photo migration, recovery screen

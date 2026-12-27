@@ -219,5 +219,6 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 - [x] Confirmed on Redmi 9i (Task 3 look + two independent photo cards)
 
 ## 0.4.5-phase3
-- [ ] CI green (`v0.4.5-phase3`)
-- [ ] Awaiting Redmi 9i confirmation: icons fill squircle across drawer/home/dock/folders (adaptive layers + solid-edge fill + scale-to-cover), dock rim clearly visible on dark wallpaper, update keeps saved layout/photos
+- [x] CI green (`v0.4.5-phase3`)
+- [x] Confirmed on Redmi 9i: icons fill squircle across drawer/home/dock/folders
+- [ ] Not yet confirmed on Redmi 9i: dock rim on dark wallpaper, 6dp icon-to-label gap polish (queued for next APK)

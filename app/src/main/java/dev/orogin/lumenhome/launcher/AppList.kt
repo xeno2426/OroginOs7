@@ -31,7 +31,9 @@ class AppAdapter(private val iconPx: Int, private val onClick: (AppEntry) -> Uni
     override fun getItemCount() = apps.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        val pad = (10 * parent.resources.displayMetrics.density).toInt()
+        val density = parent.resources.displayMetrics.density
+        val pad = (10 * density).toInt()
+        val labelGap = (6 * density).toInt()
         val icon = ImageView(parent.context)
         val label = TextView(parent.context).apply {
             textSize = 11.5f
@@ -46,7 +48,7 @@ class AppAdapter(private val iconPx: Int, private val onClick: (AppEntry) -> Uni
             setPadding(0, pad, 0, pad)
             layoutParams = RecyclerView.LayoutParams(-1, -2)
             addView(icon, LinearLayout.LayoutParams(iconPx, iconPx))
-            addView(label, LinearLayout.LayoutParams(-1, -2))
+            addView(label, LinearLayout.LayoutParams(-1, -2).apply { topMargin = labelGap })
         }
         val holder = Holder(root, icon, label)
         root.setOnClickListener {

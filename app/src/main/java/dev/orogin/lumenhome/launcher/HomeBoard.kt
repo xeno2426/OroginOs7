@@ -15,6 +15,7 @@ fun appItem(context: Context, icon: Bitmap, label: String?, iconPx: Int): Linear
     val image = ImageView(context)
     image.setImageBitmap(icon)
     item.addView(image, LinearLayout.LayoutParams(iconPx, iconPx))
+    val labelGap = (6 * context.resources.displayMetrics.density).toInt()
     if (label != null) item.addView(TextView(context).also {
         it.text = label
         it.textSize = 11.5f
@@ -23,7 +24,7 @@ fun appItem(context: Context, icon: Bitmap, label: String?, iconPx: Int): Linear
         it.gravity = Gravity.CENTER
         it.setTextColor(Color.WHITE)
         it.setShadowLayer(4f, 0f, 2f, 0x99000000.toInt())
-    }, LinearLayout.LayoutParams(-1, -2))
+    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = labelGap })
     return item
 }
 
