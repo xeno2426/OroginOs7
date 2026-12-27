@@ -1,0 +1,66 @@
+# Lumen Home - Handoff Guide (2026-12-27)
+
+Read this first, then agent.md, tasks/todo.md, tasks/lessons.md, tasks/planning.md, UI_TOKENS.md.
+Where they conflict, this file wins (agent.md environment and build notes are old).
+The code is the truth: verify before assuming.
+
+## Project
+OriginOS 7-inspired Android launcher, package dev.orogin.lumenhome.
+Kotlin, Android Views and Canvas. No Compose, WebView, AppWidgetHost or RenderScript.
+Target: Redmi 9i, Android 10, MIUI 12, 32-bit armeabi-v7a, 720x1600, not rooted.
+minSdk 29, targetSdk 29. Original assets and names only.
+
+## State: 0.4.1-phase3 (versionCode 11)
+Seen working on device: home, drawer, search, swipe up, crash recovery, grid, dock,
+folders, drag from drawer, wallpaper, glass, reboot persistence,
+clock/battery/weather cards.
+Broken: the widget resize outline does not appear or work.
+Not verified: photo card, restyled cards.
+
+## Code map (app/src/main/java/dev/orogin/lumenhome/launcher)
+- HomeActivity: home, drawer, menus, widget menu, image pickers, recovery screen
+- Board.kt: Grid, HomeBoard (drag/drop, swipe, resize trigger)
+- Resize.kt: ResizeFrame
+- HomeBoard.kt: appItem, FolderView
+- Cards.kt, Widgets.kt: cards, Open-Meteo weather
+- DrawerView, AppList.kt, AppLoader.kt: drawer, adapter, icon cache
+- SlotLayout.kt: layout model; Glass.kt: wallpaper and blur
+
+## Data (do not break existing saves)
+SharedPreferences lumen_layout, key "slots", one "slot value" per line.
+Slots 0-19 grid (4x5), 20-23 dock. App = flattened component.
+Folder = components joined by '|', max 9. Card = #type#w#h (clock, battery, weather, photo).
+Weather prefs: lumen_weather. Images: filesDir/wallpaper.jpg, photo.jpg.
+
+## Build and release
+Bump versionCode and versionName, commit, push an annotated v* tag.
+GitHub Actions runs tests, lint and assembleDebug, then publishes the APK release.
+Check `gh run list`; if no run started: `gh workflow run build.yml --ref <tag>`.
+Keep the committed debug keystore so updates install over the app.
+
+## Rules
+- One task at a time. Small diffs. Do not rewrite working code.
+- Keep existing features working; add unit tests for SlotLayout changes.
+- Never say something works on device until the user confirms it.
+- Ask before adding dependencies, permissions or scope.
+- After each task update tasks/todo.md, lessons.md (Problem/Cause/Fix/Rule),
+  planning.md and this file, then STOP with the APK link and a test checklist.
+- Swipe gestures, not on-screen buttons.
+
+## Next tasks, in order
+1. Fix resize. Long-press and release on a card must show an outline with 4 drag
+   handles (like Android's Google search widget); long-press and move drags it.
+   Snap to cells, min 2x1, no overlap. Unconfirmed suspect: the "still" check in
+   Board.kt compares ACTION_DRAG_STARTED and DROP coordinates. Consider showing the
+   outline on long-press and starting drag only after movement past touch slop.
+2. Drawer gets two tabs, (Apps) (Widgets). Widgets tab: searchable gallery with live
+   previews and names of our cards; long-press a preview and drag it onto home.
+   Then remove "Add widget" from the home menu. Own widgets only for now.
+3. Restyle cards toward OriginOS: big stacked clock, battery ring, large temperature.
+4. Phase 4 Island: compact pill below the status bar, expands to a rounded card with
+   album art, title, progress, prev/play/next and art-colored glow; timers from
+   notification actions.
+5. Phase 5 Control Center: side swipe; two-column rounded tiles, media card, tall
+   volume and brightness sliders, square toggles. No root: system panels for Wi-Fi,
+   data, hotspot, airplane, location. Shizuku optional only.
+6. Phase 6 live wallpaper, Phase 7 polish (see planning.md).
