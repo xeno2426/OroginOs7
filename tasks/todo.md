@@ -318,3 +318,4 @@ Verified on device (1b): home grid, dock and swipe gestures work.
 - [ ] Search filters; keyboard Go opens first result
 - [ ] Icons load after reboot
 - [ ] MIUI setup links open
+Phase 1 complete: 1c build (0.2.3-phase1c) confirmed working on Redmi 9i.
