@@ -12,7 +12,7 @@ Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 - [x] Drag from drawer to home (0.3.2)
 
 ### Not yet verified
-- [ ] Layout and wallpaper survive a reboot
+- [x] Layout and wallpaper survive a reboot
 - [ ] Layout and wallpaper survive an APK update (missing in one 0.3.1 recording, cause unknown)
 - [ ] Take an app out of a folder; install/uninstall updates home
 - [ ] Both MIUI setup links; keyboard Go opens first result
