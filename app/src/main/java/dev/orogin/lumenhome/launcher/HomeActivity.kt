@@ -300,12 +300,17 @@ class HomeActivity : Activity() {
             runCatching {
                 dev.orogin.lumenhome.island.IslandPrefs.setEnabled(this, false)
                 dev.orogin.lumenhome.island.IslandOverlayService.stop(this)
+                dev.orogin.lumenhome.controlcenter.ControlCenterPrefs.setEnabled(this, false)
+                dev.orogin.lumenhome.controlcenter.ControlCenterService.stop(this)
             }
             showRecovery()
         } else {
             inRecovery = false
             showHome()
-            runCatching { dev.orogin.lumenhome.island.IslandOverlayService.syncState(this) }
+            runCatching {
+                dev.orogin.lumenhome.island.IslandOverlayService.syncState(this)
+                dev.orogin.lumenhome.controlcenter.ControlCenterService.syncState(this)
+            }
         }
     }
 
@@ -454,7 +459,10 @@ class HomeActivity : Activity() {
         perf?.syncWithPreference(true)
         if (!inRecovery) {
             dev.orogin.lumenhome.island.IslandBackdrop.setHomeForeground(true)
-            runCatching { dev.orogin.lumenhome.island.IslandOverlayService.syncState(this) }
+            runCatching {
+                dev.orogin.lumenhome.island.IslandOverlayService.syncState(this)
+                dev.orogin.lumenhome.controlcenter.ControlCenterService.syncState(this)
+            }
         }
     }
 

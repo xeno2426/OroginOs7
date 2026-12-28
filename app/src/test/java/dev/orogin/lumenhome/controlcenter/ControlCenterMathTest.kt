@@ -1,0 +1,67 @@
+package dev.orogin.lumenhome.controlcenter
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ControlCenterMathTest {
+
+    @Test
+    fun triggerClearsIslandAndPullStripOnRedmi9iWidth() {
+        assertTrue(ControlCenterMath.hasTriggerClearance(screenWidthDp = 360))
+        assertTrue(ControlCenterMath.hasTriggerClearance(screenWidthDp = 360, triggerWidthDp = 72))
+        assertFalse(ControlCenterMath.hasTriggerClearance(screenWidthDp = 360, triggerWidthDp = 90))
+    }
+
+    @Test
+    fun shouldShowTriggerHonorsAllGuards() {
+        assertTrue(ControlCenterMath.shouldShowTrigger(enabled = true, hasOverlay = true, isScreenOn = true, isLandscape = false, isPanelOpen = false))
+        assertFalse(ControlCenterMath.shouldShowTrigger(enabled = false, hasOverlay = true, isScreenOn = true, isLandscape = false, isPanelOpen = false))
+        assertFalse(ControlCenterMath.shouldShowTrigger(enabled = true, hasOverlay = false, isScreenOn = true, isLandscape = false, isPanelOpen = false))
+        assertFalse(ControlCenterMath.shouldShowTrigger(enabled = true, hasOverlay = true, isScreenOn = false, isLandscape = false, isPanelOpen = false))
+        assertFalse(ControlCenterMath.shouldShowTrigger(enabled = true, hasOverlay = true, isScreenOn = true, isLandscape = true, isPanelOpen = false))
+        assertFalse(ControlCenterMath.shouldShowTrigger(enabled = true, hasOverlay = true, isScreenOn = true, isLandscape = false, isPanelOpen = true))
+    }
+
+    @Test
+    fun brightnessScalingHandlesStandardAndXiaomiExtendedRanges() {
+        assertEquals(255, ControlCenterMath.resolveBrightnessMax(0))
+        assertEquals(255, ControlCenterMath.resolveBrightnessMax(-1))
+        assertEquals(2047, ControlCenterMath.resolveBrightnessMax(2047))
+        assertEquals(4095, ControlCenterMath.resolveBrightnessMax(4095))
+
+        val min255 = ControlCenterMath.minVisibleBrightness(sysMin = 1, sysMax = 255)
+        assertEquals(10, min255)
+        assertEquals(min255, ControlCenterMath.fractionToBrightness(0f, min255, 255))
+        assertEquals(255, ControlCenterMath.fractionToBrightness(1f, min255, 255))
+        assertEquals(0f, ControlCenterMath.brightnessToFraction(0, min255, 255), 0.001f)
+        assertEquals(1f, ControlCenterMath.brightnessToFraction(500, min255, 255), 0.001f)
+
+        val min4095 = ControlCenterMath.minVisibleBrightness(sysMin = 1, sysMax = 4095)
+        assertTrue(min4095 in 150..180)
+        assertEquals(min4095, ControlCenterMath.fractionToBrightness(0f, min4095, 4095))
+        assertEquals(4095, ControlCenterMath.fractionToBrightness(1f, min4095, 4095))
+        assertEquals(0.5f, ControlCenterMath.brightnessToFraction((min4095 + 4095) / 2, min4095, 4095), 0.01f)
+    }
+
+    @Test
+    fun volumeMappingClampsCleanly() {
+        assertEquals(0f, ControlCenterMath.volumeToFraction(5, 0), 0.001f)
+        assertEquals(0.5f, ControlCenterMath.volumeToFraction(7, 14), 0.001f)
+        assertEquals(1f, ControlCenterMath.volumeToFraction(20, 15), 0.001f)
+        assertEquals(0, ControlCenterMath.fractionToVolume(-1f, 15))
+        assertEquals(15, ControlCenterMath.fractionToVolume(2f, 15))
+    }
+
+    @Test
+    fun ringerCycleHonorsDndAccess() {
+        assertEquals(ControlCenterMath.RINGER_VIBRATE, ControlCenterMath.nextRingerMode(ControlCenterMath.RINGER_NORMAL, hasDndAccess = true))
+        assertEquals(ControlCenterMath.RINGER_SILENT, ControlCenterMath.nextRingerMode(ControlCenterMath.RINGER_VIBRATE, hasDndAccess = true))
+        assertEquals(ControlCenterMath.RINGER_NORMAL, ControlCenterMath.nextRingerMode(ControlCenterMath.RINGER_SILENT, hasDndAccess = true))
+
+        assertEquals(ControlCenterMath.RINGER_VIBRATE, ControlCenterMath.nextRingerMode(ControlCenterMath.RINGER_NORMAL, hasDndAccess = false))
+        assertEquals(ControlCenterMath.RINGER_NORMAL, ControlCenterMath.nextRingerMode(ControlCenterMath.RINGER_VIBRATE, hasDndAccess = false))
+        assertEquals(ControlCenterMath.RINGER_NORMAL, ControlCenterMath.nextRingerMode(ControlCenterMath.RINGER_SILENT, hasDndAccess = false))
+    }
+}

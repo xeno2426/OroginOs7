@@ -1,7 +1,7 @@
 # Roadmap & Checklist - Lumen Home
 
-## Status (2026-12-27): 0.5.2-phase4, versionCode 18
-Phases 0–3 confirmed on Redmi 9i (dock rim & 6dp gap pending). Phase 4 Step A (`0.5.1-phase4`) confirmed on Redmi 9i (pill stays visible, swipe-down restores, hides in landscape). Step B (`0.5.2-phase4`) adds the Liquid Glass floating capsule (`6dp` below status bar), `SpringAnimation` morph, 120ms crossfade, expanded media card (art, progress, controls, glow), and Home-foreground blurred wallpaper crop.
+## Status (2026-12-27): 0.6.0-phase5, versionCode 19
+Phases 0–4 confirmed on Redmi 9i (dock rim & 6dp gap pending). Phase 5 Control Center (`0.6.0-phase5`) adds the independent top-right trigger strip, Liquid Glass tiles, dynamic Xiaomi brightness & volume sliders, and MediaTracker-backed media card; awaiting Redmi 9i test.
 Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 
 ### Done and seen working on device
@@ -234,5 +234,9 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 - [x] Confirmed on Redmi 9i: pill stays visible, swipe-down restores it, hides in landscape
 
 ## 0.5.2-phase4 (Island Step B)
-- [ ] CI green (`v0.5.2-phase4`)
-- [ ] Awaiting Redmi 9i confirmation: floating Liquid Glass capsule 6dp below status bar (not attached to notch), 1dp diagonal rim + sheen, aligned blurred wallpaper crop tinted dark on Home and `#CC0B0B0F` over other apps, smooth `SpringAnimation` morph + 120ms crossfade on swipe down/up and tap outside, album art + artist + `tnum` progress bar + art-colored glow + working prev/play-pause/next, compact pill tap still opens player, swipe dismiss + 10m pull strip still work, landscape removes all windows, 6dp icon-to-label gap and dock rim on dark wallpaper if not yet verified
+- [x] CI green (`v0.5.2-phase4`)
+- [x] Confirmed on Redmi 9i: Island Steps A and B working
+
+## 0.6.0-phase5 (Control Center)
+- [ ] CI green (`v0.6.0-phase5`)
+- [ ] Awaiting Redmi 9i confirmation: independent toggle works with Island off, top-right `72x24dp` strip clears Island pill & pull strip and hides in landscape, cached blurred wallpaper backdrop (no screen capture), Liquid Glass tiles/sliders/media card, direct toggles (Bluetooth, Ringer with/without DND, DND, Torch, Auto-rotate, Volume, Brightness scaled to device max with safe minimum floor), **every shortcut tested from inside another app** (Wi-Fi, Data, Hotspot, Airplane, Location, Volume panel, plus permission prompts when denied), swipe up / Back / tap outside closes, crash-loop guard turns both off, MIUI setup shows all permission rows

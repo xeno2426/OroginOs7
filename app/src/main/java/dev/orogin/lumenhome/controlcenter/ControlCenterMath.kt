@@ -1,0 +1,83 @@
+package dev.orogin.lumenhome.controlcenter
+
+import kotlin.math.roundToInt
+
+/** Pure-Kotlin math for Control Center trigger clearance, sliders, brightness range, and ringer cycling. */
+object ControlCenterMath {
+    const val TRIGGER_WIDTH_DP = 72
+    const val TRIGGER_HEIGHT_DP = 24
+    const val DEFAULT_BRIGHTNESS_MAX = 255
+
+    // AudioManager ringer mode constants kept as ints for pure-Kotlin unit testing.
+    const val RINGER_SILENT = 0
+    const val RINGER_VIBRATE = 1
+    const val RINGER_NORMAL = 2
+
+    fun hasTriggerClearance(
+        screenWidthDp: Int,
+        triggerWidthDp: Int = TRIGGER_WIDTH_DP,
+        islandMaxWidthDp: Int = 196,
+        pullStripWidthDp: Int = 120
+    ): Boolean {
+        val rightEdgeOfIsland = (screenWidthDp + islandMaxWidthDp) / 2f
+        val rightEdgeOfPull = (screenWidthDp + pullStripWidthDp) / 2f
+        val triggerLeft = screenWidthDp - triggerWidthDp
+        return triggerLeft >= rightEdgeOfIsland && triggerLeft >= rightEdgeOfPull
+    }
+
+    fun shouldShowTrigger(
+        enabled: Boolean,
+        hasOverlay: Boolean,
+        isScreenOn: Boolean,
+        isLandscape: Boolean,
+        isPanelOpen: Boolean
+    ): Boolean = enabled && hasOverlay && isScreenOn && !isLandscape && !isPanelOpen
+
+    fun resolveBrightnessMax(configMax: Int): Int =
+        if (configMax > 0) configMax else DEFAULT_BRIGHTNESS_MAX
+
+    /** Keeps a visible floor even on Xiaomi devices with larger brightness ranges (e.g. 2047/4095). */
+    fun minVisibleBrightness(sysMin: Int, sysMax: Int): Int {
+        val safeMax = resolveBrightnessMax(sysMax)
+        val safeFloor = maxOf(10, (safeMax * 0.04f).roundToInt())
+        val base = if (sysMin > 0) maxOf(sysMin, safeFloor) else safeFloor
+        return base.coerceIn(1, maxOf(1, safeMax - 1))
+    }
+
+    fun brightnessToFraction(value: Int, minVisible: Int, maxValue: Int): Float {
+        val safeMax = resolveBrightnessMax(maxValue)
+        val safeMin = minVisible.coerceIn(0, maxOf(0, safeMax - 1))
+        val span = (safeMax - safeMin).coerceAtLeast(1)
+        return ((value.coerceIn(safeMin, safeMax) - safeMin).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+    }
+
+    fun fractionToBrightness(fraction: Float, minVisible: Int, maxValue: Int): Int {
+        val safeMax = resolveBrightnessMax(maxValue)
+        val safeMin = minVisible.coerceIn(0, maxOf(0, safeMax - 1))
+        val clamped = fraction.coerceIn(0f, 1f)
+        return (safeMin + (safeMax - safeMin) * clamped).roundToInt().coerceIn(safeMin, safeMax)
+    }
+
+    fun volumeToFraction(volume: Int, maxVolume: Int): Float {
+        if (maxVolume <= 0) return 0f
+        return (volume.coerceIn(0, maxVolume).toFloat() / maxVolume.toFloat()).coerceIn(0f, 1f)
+    }
+
+    fun fractionToVolume(fraction: Float, maxVolume: Int): Int {
+        if (maxVolume <= 0) return 0
+        return (fraction.coerceIn(0f, 1f) * maxVolume).roundToInt().coerceIn(0, maxVolume)
+    }
+
+    fun nextRingerMode(current: Int, hasDndAccess: Boolean): Int = if (hasDndAccess) {
+        when (current) {
+            RINGER_NORMAL -> RINGER_VIBRATE
+            RINGER_VIBRATE -> RINGER_SILENT
+            else -> RINGER_NORMAL
+        }
+    } else {
+        when (current) {
+            RINGER_NORMAL -> RINGER_VIBRATE
+            else -> RINGER_NORMAL
+        }
+    }
+}

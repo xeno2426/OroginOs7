@@ -13,14 +13,20 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import dev.orogin.lumenhome.R
+import dev.orogin.lumenhome.controlcenter.ControlCenterPrefs
+import dev.orogin.lumenhome.controlcenter.ControlCenterService
 import dev.orogin.lumenhome.island.IslandOverlayService
 import dev.orogin.lumenhome.island.IslandPrefs
 
 class MiuiSetupActivity : Activity() {
     private var islandStatus: TextView? = null
     private var islandToggle: Button? = null
+    private var ccStatus: TextView? = null
+    private var ccToggle: Button? = null
     private var overlayStatus: TextView? = null
     private var notifStatus: TextView? = null
+    private var writeSettingsStatus: TextView? = null
+    private var dndStatus: TextView? = null
     private var hideReasonsText: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,7 +70,21 @@ class MiuiSetupActivity : Activity() {
                 ) {
                     Toast.makeText(this@MiuiSetupActivity, "Grant overlay and notification access below", Toast.LENGTH_SHORT).show()
                 }
-                refreshIslandRows()
+                refreshRows()
+            }
+            page.addView(this)
+        }
+
+        ccStatus = note("")
+        ccToggle = Button(this).apply {
+            setOnClickListener {
+                val enable = !ControlCenterPrefs.isEnabled(this@MiuiSetupActivity)
+                ControlCenterPrefs.setEnabled(this@MiuiSetupActivity, enable)
+                ControlCenterService.syncState(this@MiuiSetupActivity)
+                if (enable && !ControlCenterPrefs.hasOverlayPermission(this@MiuiSetupActivity)) {
+                    Toast.makeText(this@MiuiSetupActivity, "Grant Display over other apps below", Toast.LENGTH_SHORT).show()
+                }
+                refreshRows()
             }
             page.addView(this)
         }
@@ -76,7 +96,7 @@ class MiuiSetupActivity : Activity() {
             details
         )
 
-        note("Display pop-up windows while running in the background: MIUI can't be probed reliably, so check it manually.")
+        note("Display pop-up windows while running in the background: MIUI can't be probed reliably, so check it manually. Required for Control Center shortcuts opened from inside other apps.")
         action(
             "Open background pop-up setting",
             Intent("miui.intent.action.APP_PERM_EDITOR").setComponent(ComponentName(
@@ -92,34 +112,70 @@ class MiuiSetupActivity : Activity() {
             details
         )
 
+        writeSettingsStatus = note("")
+        action(
+            "Open Modify system settings",
+            Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")),
+            details
+        )
+
+        dndStatus = note("")
+        action(
+            "Open Do Not Disturb access",
+            Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS),
+            details
+        )
+
+        note("Bluetooth and Wi-Fi state permissions are granted at install time (no extra toggle needed). No location or camera permissions are requested.")
+
         hideReasonsText = note("")
 
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
             addView(page)
         })
-        refreshIslandRows()
+        refreshRows()
     }
 
     override fun onResume() {
         super.onResume()
-        refreshIslandRows()
+        refreshRows()
         IslandOverlayService.syncState(this)
+        ControlCenterService.syncState(this)
     }
 
-    private fun refreshIslandRows() {
-        val enabled = IslandPrefs.isEnabled(this)
+    private fun refreshRows() {
+        val islandEnabled = IslandPrefs.isEnabled(this)
+        val ccEnabled = ControlCenterPrefs.isEnabled(this)
         val hasOverlay = IslandPrefs.hasOverlayPermission(this)
         val hasNotif = IslandPrefs.hasNotificationAccess(this)
+        val hasWrite = ControlCenterPrefs.hasWriteSettings(this)
+        val hasDnd = ControlCenterPrefs.hasDndAccess(this)
+
         islandStatus?.text = when {
-            !enabled -> "Island (compact media pill): Off"
-            hasOverlay && hasNotif -> "Island (compact media pill): On"
-            else -> "Island: On (waiting for permissions below)"
+            !islandEnabled -> "Island (media pill & card): Off"
+            hasOverlay && hasNotif -> "Island (media pill & card): On"
+            else -> "Island: On (waiting for overlay & notification access below)"
         }
-        islandToggle?.text = if (enabled) "Disable Island" else "Enable Island"
-        overlayStatus?.text = "Display over other apps: " + if (hasOverlay) "Granted" else "Not granted"
-        notifStatus?.text = "Notification access: " + (if (hasNotif) "Granted" else "Not granted") +
+        islandToggle?.text = if (islandEnabled) "Disable Island" else "Enable Island"
+
+        ccStatus?.text = when {
+            !ccEnabled -> "Control Center (top-right swipe down): Off"
+            hasOverlay -> "Control Center (top-right swipe down): On (works without Island)"
+            else -> "Control Center: On (waiting for overlay access below)"
+        }
+        ccToggle?.text = if (ccEnabled) "Disable Control Center" else "Enable Control Center"
+
+        overlayStatus?.text = "Display over other apps (Island + Control Center): " +
+            if (hasOverlay) "Granted" else "Not granted"
+        notifStatus?.text = "Notification access (Island + Control Center media card): " +
+            (if (hasNotif) "Granted" else "Not granted") +
             ". Used only for media sessions; no notification content is read, stored, or logged."
+        writeSettingsStatus?.text = "Modify system settings (Brightness & Auto-rotate): " +
+            if (hasWrite) "Granted" else "Not granted"
+        dndStatus?.text = "Do Not Disturb access (DND & Silent ringer): " +
+            if (hasDnd) "Granted" else "Not granted"
+
         val reasons = IslandPrefs.hideReasons(this).ifBlank { "none yet" }
         hideReasonsText?.text = "Last Island hide reasons (max 5):\n$reasons"
     }

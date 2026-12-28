@@ -130,10 +130,10 @@ Cannot all be programmatically read accurately on MIUI 12 without hidden APIs �
 | **Debug keystore** | Fixed `keystore/debug.keystore` committed in private repo | Required so sideloaded APK updates across Codespace sessions keep the same signature and preserve user layout/permissions. Never use for public store distribution. |
 | **User-facing branding** | Working name **Lumen Home**, package `dev.orogin.lumenhome`, original assets only | Zero Vivo/OriginOS icons, fonts, wallpapers, or trademarks. Name/package can be adjusted before Phase 0 code if preferred. |
 | **Phase 0 perf overlay** | In-activity `PerfOverlayView` (no overlay permission yet) | Keeps Phase 0 minimal and zero-permission; optional cross-app toggle can attach to `SYSTEM_ALERT_WINDOW` when Phase 4 introduces overlay permission. |
-## 5. Current Implementation (0.5.2-phase4) - overrides sections 1-4 where they differ
+## 5. Current Implementation (0.6.0-phase5) - overrides sections 1-4 where they differ
 
 Package `launcher/`:
-- HomeActivity: home, drawer, menus, widget menu, wallpaper/photo pickers (`pending_photo_id` saved with `commit()` due to `stateNotNeeded="true"`), legacy photo migration, recovery screen (disables/stops Island on crash-loop), `onResume`/`onPause` Island `syncState` & `IslandBackdrop` foreground/blur updates
+- HomeActivity: home, drawer, menus, widget menu, wallpaper/photo pickers (`pending_photo_id` saved with `commit()` due to `stateNotNeeded="true"`), legacy photo migration, recovery screen (disables/stops Island & Control Center on crash-loop), `onResume`/`onPause` syncState & `IslandBackdrop` foreground/blur updates
 - Board.kt: Grid, HomeBoard (drag/drop for apps/cards/new widgets, swipe up, card long-press resize / move-past-slop drag, squircle glass folder icon)
 - Resize.kt: ResizeFrame (4 diamond edge handles, cell snap, min 2x1, no overlap, ACTION_CANCEL revert)
 - HomeBoard.kt: appItem (drop shadow `4f, 0f, 2f, #99000000`, 6dp gap), FolderView
@@ -142,23 +142,24 @@ Package `launcher/`:
 - AppLoader.kt: app query, raw `iconResource` loader at xxhdpi with fallback, off-thread squircle masking (`AdaptiveIconDrawable` layers + `analyzeIconPixels` solid fill / scale-to-cover / plate), PNG icon cache (`_sq2` key), search ranking
 - SlotLayout.kt: slots 0-19 grid (4x5), 20-23 dock; folders joined by '|', max 9; cards `#type#w#h` or `#photo#w#h#id`
 - Glass.kt: wallpaper copy, three-pass box blur (no RenderScript), `GlassDrawable` with aspect-aware 3-stop diagonal rim and vertical inner sheen (zero allocations in `draw`)
-- MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, overlay, background pop-up, notification access setup, and last 5 timestamped Island hide reasons
+- MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, Control Center toggle, overlay, background pop-up, notification access, `WRITE_SETTINGS`, DND access, and last 5 timestamped Island hide reasons
 
-Package `island/` (Phase 4 Step 1 + A + B):
-- IslandMath: pure-Kotlin `pillTopOffset`, `overlayMarginTop`, 30s pill pause expiry, 10m pull-handle pause expiry, transient `PlaybackState` classification, `shouldShowPill`, `shouldShowPullHandle`, `recordHideReason`, `formatTimeMs`, `computeProgressPositionMs`, `progressFraction`, `expandedWidthPx`, `lerp`, and `pickGlowColor`
-- IslandBackdrop: lightweight in-process bridge holding `isHomeForeground` and `WeakReference<Bitmap>` to cached blurred wallpaper (no re-blur)
-- IslandPrefs: `lumen_island` enabled flag (`commit()`), last-5 `hide_reasons` (technical codes only, no titles/notifications), overlay and notification-listener probes
-- MediaState, MediaArt, MediaTracker: `MediaSessionManager` active session tracking with re-scan, 1.5s `stopGrace` debounce, artist/duration/position metadata, off-thread `<=160px` album art decoding (1-entry cache keyed by `trackKey`, never calls `recycle()`), glow color extraction, and transport controls (no notification content)
-- IslandNotificationListener: bound strictly for media session access (never reads, stores, or logs notification content); logs `listener_disconnected` on unbind
-- IslandPillView: floating Liquid Glass capsule (`6dp` below status bar/cutout, `1dp` `#55FFFFFF/#08FFFFFF/#25FFFFFF` rim, soft sheen, blurred wallpaper crop via `getLocationOnScreen()` on Home tinted dark / `#CC0B0B0F` over other apps), `SpringAnimation` (`damping 0.75`, `stiffness 400`) morph with `120ms` content crossfade, art-colored glow, `tnum` progress bar, prev/play-pause/next, zero draw allocations
-- IslandOverlayService: `IMPORTANCE_MIN` foreground service; holds expanded bounds (with spring overshoot headroom) until collapse settles; `FLAG_WATCH_OUTSIDE_TOUCH` collapses on outside tap; holds 30s pause timer while expanded; 1s progress tick only when expanded+playing+screen on; removes pill/strip windows completely when hidden (landscape, screen off, no media, paused >10m for strip, or permission loss)
+Package `island/` (Phase 4 Steps 1, A, B — confirmed on Redmi 9i):
+- IslandMath, IslandBackdrop, IslandPrefs, MediaState, MediaArt, MediaTracker (shared with Control Center; never calls `recycle()`), IslandNotificationListener (media sessions only), IslandPillView (`6dp` Liquid Glass capsule, `SpringAnimation` morph, 120ms crossfade, `getLocationOnScreen()` blur crop on Home / `#CC0B0B0F` over other apps, art glow, `tnum` progress bar, prev/play-pause/next), IslandOverlayService (`IMPORTANCE_MIN` channel `4101`, `120x24dp` pull strip with 10m pause expiry)
+
+Package `controlcenter/` (Phase 5 — no Shizuku, no root, no screen capture):
+- ControlCenterMath: trigger clearance (`72x24dp` top-right vs centered Island pill & pull strip), dynamic Xiaomi brightness range/visible floor, volume mapping, ringer cycle with/without DND access
+- ControlCenterPrefs: independent `lumen_control_center` enabled flag (`commit()`) and safe probes (`canDrawOverlays`, `canWrite`, `isNotificationPolicyAccessGranted`, `hasNotificationAccess`)
+- SystemControls: public Android 10 APIs (`BluetoothAdapter.enable/disable`, `AudioManager` volume/ringer, `NotificationManager` DND, `CameraManager` torch + `TorchCallback`, `Settings.System` rotate/brightness using `config_screenBrightnessSettingMaximum`, `WifiManager.isWifiEnabled`, `LocationManager.isLocationEnabled`), plus `Settings.Panel` / Settings shortcuts
+- ControlGlass, ControlCenterPanelView: cached blurred wallpaper dark-tinted backdrop (no screen capture), two-column Liquid Glass tiles, original Canvas icons, connectivity cluster (Wi-Fi/Data/Hotspot/Airplane), media card reusing `MediaTracker` (active only while panel is open), tall Brightness & Volume sliders, `SpringAnimation` open/close, Back/swipe-up/tap-outside dismiss
+- ControlCenterService: independent `IMPORTANCE_MIN` foreground service (`4102`), portrait-only `72x24dp` top-right trigger strip, closes before launching shortcuts, Toast hint + 900ms Home foreground check for MIUI background pop-up blocking
 
 Decisions:
 - Layout lives in SharedPreferences `lumen_layout`, not AtomicJsonStore.
 - Three-pass box blur at 1/4 size instead of StackBlur/RenderScript; recomputed on each launcher start, no disk cache.
-- HomeActivity draws the wallpaper itself; glass samples by window position.
-- Recovery is inside HomeActivity to avoid a HOME relaunch loop and disables Island automatically.
+- HomeActivity draws the wallpaper itself; glass samples by window position (`getLocationOnScreen()` for Island overlay).
+- Recovery is inside HomeActivity to avoid a HOME relaunch loop and disables Island & Control Center automatically.
 - Card long-press opens `ResizeFrame`; moving past `scaledTouchSlop` clears it and starts drag-and-drop.
 - Drawer always reopens on `Apps`; dragging a widget preview hides the drawer first, starts drag while preview is attached, then clears previews via `reset()`.
-- Manifest declares `INTERNET`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, and `BIND_NOTIFICATION_LISTENER_SERVICE` (no location permissions, no `RECEIVE_BOOT_COMPLETED` yet).
+- Manifest declares `INTERNET`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `BIND_NOTIFICATION_LISTENER_SERVICE`, `WRITE_SETTINGS`, `ACCESS_NOTIFICATION_POLICY`, `BLUETOOTH`, `BLUETOOTH_ADMIN`, and `ACCESS_WIFI_STATE` (no `ACCESS_NETWORK_STATE`, no `CAMERA`, no location permissions, no `RECEIVE_BOOT_COMPLETED`).
 - Visual spec saved at `docs/LumenHomeElements.md`; `guide.md` and `agent.md` override on conflicts.
