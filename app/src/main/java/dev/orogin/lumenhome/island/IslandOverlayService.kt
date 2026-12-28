@@ -28,8 +28,8 @@ import dev.orogin.lumenhome.launcher.MiuiSetupActivity
 import kotlin.math.abs
 
 /**
- * Foreground overlay service hosting the compact media pill below the status bar
- * and an invisible 120dp x 24dp swipe-down strip when the pill is hidden with active media.
+ * Foreground overlay service hosting the Liquid Glass Island capsule 6dp below the status bar
+ * (compact pill <-> expanded media card) and an invisible 120dp x 24dp swipe-down strip when hidden.
  * Removes all overlay windows whenever hidden (landscape, screen off, no media, paused >10m, or permission loss).
  */
 class IslandOverlayService : Service() {
@@ -42,6 +42,7 @@ class IslandOverlayService : Service() {
     private var mediaTracker: MediaTracker? = null
 
     private var currentState: MediaState? = null
+    private var currentArt: MediaArt? = null
     private var lastTrackKey: String? = null
     private var dismissedKey: String? = null
     private var pillPausedAtMs: Long? = null
@@ -49,20 +50,31 @@ class IslandOverlayService : Service() {
     private var lastMediaReason: String = "media_null"
     private var isScreenOn = true
     private var isLandscape = false
+    private var isExpanded = false
     private var cutoutTopPx = 0
     private var receiverRegistered = false
     private var wasPillShown = false
 
     private val pauseExpire = Runnable { refreshOverlay("pause_timeout") }
     private val pullExpire = Runnable { refreshOverlay("pull_pause_10m") }
+    private val progressTick = object : Runnable {
+        override fun run() {
+            if (!isExpanded || !isScreenOn || isLandscape || currentState?.isPlaying != true) return
+            pillView?.updateProgress(SystemClock.elapsedRealtime())
+            handler.postDelayed(this, PROGRESS_TICK_MS)
+        }
+    }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     isScreenOn = false
+                    isExpanded = false
+                    stopProgressTick()
                     handler.removeCallbacks(pauseExpire)
                     handler.removeCallbacks(pullExpire)
+                    pillView?.cancelAnimations()
                     refreshOverlay("screen_off")
                 }
                 Intent.ACTION_SCREEN_ON -> {
@@ -99,6 +111,10 @@ class IslandOverlayService : Service() {
         isScreenOn = runCatching { getSystemService(PowerManager::class.java)?.isInteractive != false }.getOrDefault(true)
         isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+        IslandBackdrop.setListener {
+            handler.post { pillView?.invalidate() }
+        }
+
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -115,6 +131,10 @@ class IslandOverlayService : Service() {
             onReason = { reason ->
                 lastMediaReason = reason
                 if (currentState == null || wasPillShown) IslandPrefs.addHideReason(this, reason)
+            },
+            onArtChanged = { art ->
+                currentArt = art
+                pillView?.bindArt(art)
             }
         )
         mediaTracker?.start()
@@ -136,6 +156,11 @@ class IslandOverlayService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         isLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (isLandscape) {
+            isExpanded = false
+            stopProgressTick()
+            pillView?.cancelAnimations()
+        }
         updateWindowPositions()
         refreshOverlay(if (isLandscape) "landscape" else null)
     }
@@ -149,7 +174,11 @@ class IslandOverlayService : Service() {
             dismissedKey = null
             pillPausedAtMs = null
             pauseSinceMs = null
+            isExpanded = false
+            currentArt = null
+            stopProgressTick()
             cancelTimers()
+            pillView?.cancelAnimations()
         } else {
             if (next.trackKey != lastTrackKey) {
                 lastTrackKey = next.trackKey
@@ -157,15 +186,25 @@ class IslandOverlayService : Service() {
                 pillPausedAtMs = null
                 pauseSinceMs = null
                 cancelTimers()
+                currentArt = mediaTracker?.currentArtFor(next.trackKey)
             }
             if (next.isPlaying) {
                 pillPausedAtMs = null
                 pauseSinceMs = null
                 cancelTimers()
-            } else if (prev?.isPlaying == true || pauseSinceMs == null) {
-                pauseSinceMs = now
-                schedulePillPauseTimer(now)
-                schedulePullExpiryTimer(IslandMath.PULL_HANDLE_PAUSE_EXPIRY_MS)
+                syncProgressTick()
+            } else {
+                stopProgressTick()
+                if (prev?.isPlaying == true || pauseSinceMs == null) {
+                    pauseSinceMs = now
+                    schedulePullExpiryTimer(IslandMath.PULL_HANDLE_PAUSE_EXPIRY_MS)
+                    if (!isExpanded) {
+                        schedulePillPauseTimer(now)
+                    } else {
+                        pillPausedAtMs = null
+                        handler.removeCallbacks(pauseExpire)
+                    }
+                }
             }
         }
         refreshOverlay(if (next == null) lastMediaReason else null)
@@ -173,7 +212,10 @@ class IslandOverlayService : Service() {
 
     private fun rescheduleTimersOnWake(resetPillTimer: Boolean) {
         val media = currentState ?: return
-        if (media.isPlaying) return
+        if (media.isPlaying) {
+            syncProgressTick()
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         val pausedSince = pauseSinceMs ?: now.also { pauseSinceMs = it }
         if (IslandMath.isPauseExpired(false, pausedSince, now, IslandMath.PULL_HANDLE_PAUSE_EXPIRY_MS)) {
@@ -183,7 +225,7 @@ class IslandOverlayService : Service() {
         }
         val remainingPull = (IslandMath.PULL_HANDLE_PAUSE_EXPIRY_MS - (now - pausedSince)).coerceAtLeast(1L)
         schedulePullExpiryTimer(remainingPull)
-        if (resetPillTimer && media.trackKey != dismissedKey) {
+        if (resetPillTimer && media.trackKey != dismissedKey && !isExpanded) {
             schedulePillPauseTimer(now)
         }
     }
@@ -204,6 +246,18 @@ class IslandOverlayService : Service() {
         handler.removeCallbacks(pullExpire)
     }
 
+    private fun syncProgressTick() {
+        stopProgressTick()
+        if (isExpanded && isScreenOn && !isLandscape && currentState?.isPlaying == true) {
+            pillView?.updateProgress(SystemClock.elapsedRealtime())
+            handler.postDelayed(progressTick, PROGRESS_TICK_MS)
+        }
+    }
+
+    private fun stopProgressTick() {
+        handler.removeCallbacks(progressTick)
+    }
+
     private fun refreshOverlay(explicitReason: String?) {
         val enabled = IslandPrefs.isEnabled(this)
         val hasOverlay = IslandPrefs.hasOverlayPermission(this)
@@ -215,6 +269,8 @@ class IslandOverlayService : Service() {
                 else -> "perm_notif"
             }
             IslandPrefs.addHideReason(this, reason)
+            isExpanded = false
+            stopProgressTick()
             removeAllWindows()
             wasPillShown = false
             stopSelf()
@@ -231,7 +287,7 @@ class IslandOverlayService : Service() {
             currentKey = media?.trackKey,
             dismissedKey = dismissedKey,
             isPlaying = media?.isPlaying == true,
-            pausedAtMs = pillPausedAtMs,
+            pausedAtMs = if (isExpanded) null else pillPausedAtMs,
             nowMs = now
         )
         if (showPill && media != null) {
@@ -241,6 +297,8 @@ class IslandOverlayService : Service() {
             return
         }
 
+        isExpanded = false
+        stopProgressTick()
         val hideReason = explicitReason ?: computeHideReason(media, now)
         if (wasPillShown || (explicitReason != null && explicitReason != "pull_pause_10m")) {
             IslandPrefs.addHideReason(this, hideReason)
@@ -279,24 +337,43 @@ class IslandOverlayService : Service() {
         else -> "hidden"
     }
 
+    private fun expandedWidthPx(): Int {
+        val screenW = resources.displayMetrics.widthPixels
+        return IslandMath.expandedWidthPx(screenW, Tokens.dpPx(this, 12f), Tokens.dpPx(this, 360f))
+    }
+
     private fun showOrUpdatePill(media: MediaState) {
         val wm = windowManager ?: return
         val existing = pillView
         if (existing != null) {
-            runCatching { existing.bind(media) }
+            runCatching {
+                existing.bind(media)
+                existing.bindArt(currentArt?.takeIf { it.trackKey == media.trackKey })
+            }
             updateWindowPositions()
             return
         }
         val pill = IslandPillView(
-            this,
+            context = this,
+            expandedWidthPx = expandedWidthPx(),
             onOpen = { currentState?.let(::openMediaApp) },
             onDismiss = {
                 currentState?.let {
+                    isExpanded = false
+                    stopProgressTick()
                     dismissedKey = it.trackKey
                     handler.removeCallbacks(pauseExpire)
                     refreshOverlay("user_dismiss")
                 }
             },
+            onExpandRequest = { expandPill() },
+            onCollapseRequest = { collapsePill() },
+            onCollapsedSettled = {
+                if (!isExpanded) applyCompactWindowLayout()
+            },
+            onPrev = { mediaTracker?.skipToPrevious() },
+            onPlayPause = { mediaTracker?.togglePlayPause() },
+            onNext = { mediaTracker?.skipToNext() },
             onCutoutTop = { top ->
                 if (top != cutoutTopPx) {
                     cutoutTopPx = top
@@ -305,12 +382,12 @@ class IslandOverlayService : Service() {
             }
         )
         pill.bind(media)
+        pill.bindArt(currentArt?.takeIf { it.trackKey == media.trackKey })
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
-            Tokens.dpPx(this, 34f),
+            pill.compactHeightPx,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            COMPACT_FLAGS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -325,6 +402,53 @@ class IslandOverlayService : Service() {
             removeAllWindows()
             stopSelf()
         }
+    }
+
+    private fun expandPill() {
+        val wm = windowManager ?: return
+        val pill = pillView ?: return
+        val params = layoutParams ?: return
+        if (currentState == null || !isScreenOn || isLandscape) return
+        isExpanded = true
+        // Hold off the 30s pause auto-hide while the user is viewing the expanded card.
+        pillPausedAtMs = null
+        handler.removeCallbacks(pauseExpire)
+        val screenW = resources.displayMetrics.widthPixels
+        params.width = minOf(screenW, expandedWidthPx() + Tokens.dpPx(this, 12f))
+        params.height = pill.expandedHeightPx + Tokens.dpPx(this, 8f)
+        params.flags = EXPANDED_FLAGS
+        params.y = computePillY()
+        runCatching { wm.updateViewLayout(pill, params) }
+            .onFailure {
+                IslandPrefs.addHideReason(this, "expand_err:${it.javaClass.simpleName}")
+                isExpanded = false
+                return
+            }
+        pill.setExpanded(true)
+        syncProgressTick()
+    }
+
+    private fun collapsePill() {
+        val pill = pillView ?: return
+        if (!isExpanded) return
+        isExpanded = false
+        stopProgressTick()
+        val media = currentState
+        if (media != null && !media.isPlaying) {
+            schedulePillPauseTimer(SystemClock.elapsedRealtime())
+        }
+        pill.setExpanded(false)
+    }
+
+    private fun applyCompactWindowLayout() {
+        val wm = windowManager ?: return
+        val pill = pillView ?: return
+        val params = layoutParams ?: return
+        params.width = WindowManager.LayoutParams.WRAP_CONTENT
+        params.height = pill.compactHeightPx
+        params.flags = COMPACT_FLAGS
+        params.y = computePillY()
+        runCatching { wm.updateViewLayout(pill, params) }
     }
 
     private fun showOrUpdatePullHandle() {
@@ -373,8 +497,7 @@ class IslandOverlayService : Service() {
             Tokens.dpPx(this, 120f),
             Tokens.dpPx(this, 24f),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            COMPACT_FLAGS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -424,7 +547,7 @@ class IslandOverlayService : Service() {
 
     private fun computePillY(): Int {
         val statusBar = InsetsHelper.statusBarHeightFallback(this)
-        return IslandMath.overlayMarginTop(statusBar, cutoutTopPx, Tokens.dpPx(this, 8f))
+        return IslandMath.overlayMarginTop(statusBar, cutoutTopPx, Tokens.dpPx(this, 6f))
     }
 
     private fun computeHandleY(): Int {
@@ -434,6 +557,7 @@ class IslandOverlayService : Service() {
 
     private fun removePillWindow() {
         val view = pillView ?: return
+        view.cancelAnimations()
         pillView = null
         layoutParams = null
         runCatching { windowManager?.removeViewImmediate(view) }
@@ -496,6 +620,9 @@ class IslandOverlayService : Service() {
 
     override fun onDestroy() {
         if (wasPillShown) IslandPrefs.addHideReason(this, "service_destroy")
+        IslandBackdrop.setListener(null)
+        isExpanded = false
+        stopProgressTick()
         cancelTimers()
         runCatching { mediaTracker?.stop() }
         mediaTracker = null
@@ -511,6 +638,12 @@ class IslandOverlayService : Service() {
     companion object {
         private const val CHANNEL_ID = "lumen_island"
         private const val NOTIF_ID = 4101
+        private const val PROGRESS_TICK_MS = 1_000L
+        private const val COMPACT_FLAGS =
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        private const val EXPANDED_FLAGS =
+            COMPACT_FLAGS or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
 
         fun syncState(context: Context) {
             runCatching {

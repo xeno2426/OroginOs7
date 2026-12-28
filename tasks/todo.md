@@ -1,7 +1,7 @@
 # Roadmap & Checklist - Lumen Home
 
-## Status (2026-12-27): 0.5.1-phase4, versionCode 17
-Phases 0–3 confirmed on Redmi 9i (dock rim & 6dp gap pending). Phase 4 Step 1 (`0.5.0-phase4`) works on device except pill appeared ~1s with Spotify; Step A (`0.5.1-phase4`) addresses media tracking, adds last-5 hide reasons, pull strip (10m pause expiry), and `HomeActivity.onResume` syncState. Step B (expanded card + art glow) waits for Step A confirmation.
+## Status (2026-12-27): 0.5.2-phase4, versionCode 18
+Phases 0–3 confirmed on Redmi 9i (dock rim & 6dp gap pending). Phase 4 Step A (`0.5.1-phase4`) confirmed on Redmi 9i (pill stays visible, swipe-down restores, hides in landscape). Step B (`0.5.2-phase4`) adds the Liquid Glass floating capsule (`6dp` below status bar), `SpringAnimation` morph, 120ms crossfade, expanded media card (art, progress, controls, glow), and Home-foreground blurred wallpaper crop.
 Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 
 ### Done and seen working on device
@@ -230,5 +230,9 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 - [ ] Not yet confirmed on Redmi 9i: 6dp icon/label gap (drawer, home, folders), dock rim on dark wallpaper
 
 ## 0.5.1-phase4 (Island Step A)
-- [ ] CI green (`v0.5.1-phase4`)
-- [ ] Awaiting Redmi 9i confirmation: Spotify pill stays visible while playing (and across next/prev, lock/unlock, app switching), last 5 hide reasons with times shown in MIUI setup, swipe-down on invisible `120x24dp` strip below camera restores hidden pill, pull strip removed after 10 min paused and restored on resume, pill and strip removed in landscape/screen off/no media, `HomeActivity.onResume` syncState restores service if stopped (skipped in recovery)
+- [x] CI green (`v0.5.1-phase4`)
+- [x] Confirmed on Redmi 9i: pill stays visible, swipe-down restores it, hides in landscape
+
+## 0.5.2-phase4 (Island Step B)
+- [ ] CI green (`v0.5.2-phase4`)
+- [ ] Awaiting Redmi 9i confirmation: floating Liquid Glass capsule 6dp below status bar (not attached to notch), 1dp diagonal rim + sheen, aligned blurred wallpaper crop tinted dark on Home and `#CC0B0B0F` over other apps, smooth `SpringAnimation` morph + 120ms crossfade on swipe down/up and tap outside, album art + artist + `tnum` progress bar + art-colored glow + working prev/play-pause/next, compact pill tap still opens player, swipe dismiss + 10m pull strip still work, landscape removes all windows, 6dp icon-to-label gap and dock rim on dark wallpaper if not yet verified

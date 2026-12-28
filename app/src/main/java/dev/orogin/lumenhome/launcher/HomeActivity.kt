@@ -215,6 +215,7 @@ class HomeActivity : Activity() {
                 if (!isDestroyed) {
                     board?.glass = blur; board?.bind(slots, appsByKey)
                     drawer?.glass = blur
+                    dev.orogin.lumenhome.island.IslandBackdrop.updateBlur(blur)
                     window.setBackgroundDrawable(GlassDrawable(window.decorView, sharp, 1f, 0f, 0x22000000, false))
                     board?.dock?.let {
                         it.background = GlassDrawable(it, blur, Glass.SCALE, 28 * d, 0x1FFFFFFF, true,
@@ -452,11 +453,13 @@ class HomeActivity : Activity() {
         super.onResume()
         perf?.syncWithPreference(true)
         if (!inRecovery) {
+            dev.orogin.lumenhome.island.IslandBackdrop.setHomeForeground(true)
             runCatching { dev.orogin.lumenhome.island.IslandOverlayService.syncState(this) }
         }
     }
 
     override fun onPause() {
+        dev.orogin.lumenhome.island.IslandBackdrop.setHomeForeground(false)
         perf?.onPause()
         super.onPause()
     }

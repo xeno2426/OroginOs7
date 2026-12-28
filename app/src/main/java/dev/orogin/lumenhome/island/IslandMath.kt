@@ -99,4 +99,105 @@ object IslandMath {
         }
         return lines.take(max).joinToString("\n")
     }
+
+    const val DEFAULT_GLOW_COLOR = 0xFF4D9BFF.toInt()
+
+    fun lerp(start: Float, end: Float, fraction: Float): Float =
+        start + (end - start) * fraction
+
+    fun expandedWidthPx(screenWidthPx: Int, horizontalMarginPx: Int, maxWidthPx: Int): Int {
+        val available = (screenWidthPx - 2 * maxOf(0, horizontalMarginPx)).coerceAtLeast(1)
+        return minOf(available, maxOf(1, maxWidthPx))
+    }
+
+    fun formatTimeMs(ms: Long): String {
+        val totalSeconds = (ms / 1000L).coerceAtLeast(0L)
+        val hours = totalSeconds / 3600L
+        val minutes = (totalSeconds % 3600L) / 60L
+        val seconds = totalSeconds % 60L
+        return if (hours > 0L) {
+            "$hours:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
+        } else {
+            "$minutes:${seconds.toString().padStart(2, '0')}"
+        }
+    }
+
+    fun computeProgressPositionMs(
+        positionMs: Long,
+        updateTimeMs: Long,
+        speed: Float,
+        isPlaying: Boolean,
+        durationMs: Long,
+        nowMs: Long
+    ): Long {
+        val base = positionMs.coerceAtLeast(0L)
+        val computed = if (isPlaying && updateTimeMs > 0L && nowMs > updateTimeMs) {
+            val effectiveSpeed = if (speed > 0f) speed else 1f
+            base + ((nowMs - updateTimeMs) * effectiveSpeed).toLong()
+        } else {
+            base
+        }
+        return if (durationMs > 0L) computed.coerceIn(0L, durationMs) else computed.coerceAtLeast(0L)
+    }
+
+    fun progressFraction(positionMs: Long, durationMs: Long): Float {
+        if (durationMs <= 0L) return 0f
+        return (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    }
+
+    /** Picks a saturated average accent from ARGB pixels for the soft card glow. */
+    fun pickGlowColor(pixels: IntArray, fallback: Int = DEFAULT_GLOW_COLOR): Int {
+        var satR = 0L
+        var satG = 0L
+        var satB = 0L
+        var satWeight = 0L
+
+        var allR = 0L
+        var allG = 0L
+        var allB = 0L
+        var allCount = 0L
+
+        for (c in pixels) {
+            val a = (c ushr 24) and 0xFF
+            if (a < 128) continue
+            val r = (c ushr 16) and 0xFF
+            val g = (c ushr 8) and 0xFF
+            val b = c and 0xFF
+            val maxC = maxOf(r, maxOf(g, b))
+            val minC = minOf(r, minOf(g, b))
+            val sat = maxC - minC
+
+            if (maxC >= 40 && maxC <= 240) {
+                allR += r
+                allG += g
+                allB += b
+                allCount++
+                if (sat >= 28) {
+                    val w = sat.toLong()
+                    satR += r * w
+                    satG += g * w
+                    satB += b * w
+                    satWeight += w
+                }
+            }
+        }
+
+        val r: Int
+        val g: Int
+        val b: Int
+        when {
+            satWeight > 0L -> {
+                r = (satR / satWeight).toInt().coerceIn(0, 255)
+                g = (satG / satWeight).toInt().coerceIn(0, 255)
+                b = (satB / satWeight).toInt().coerceIn(0, 255)
+            }
+            allCount > 0L -> {
+                r = (allR / allCount).toInt().coerceIn(0, 255)
+                g = (allG / allCount).toInt().coerceIn(0, 255)
+                b = (allB / allCount).toInt().coerceIn(0, 255)
+            }
+            else -> return fallback
+        }
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
 }

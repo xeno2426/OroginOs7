@@ -121,4 +121,75 @@ class IslandMathTest {
             log
         )
     }
+
+    @Test
+    fun formatTimeMsHandlesNegativeMinutesAndHours() {
+        assertEquals("0:00", IslandMath.formatTimeMs(-5_000L))
+        assertEquals("0:07", IslandMath.formatTimeMs(7_400L))
+        assertEquals("3:05", IslandMath.formatTimeMs(185_000L))
+        assertEquals("1:02:03", IslandMath.formatTimeMs(3_723_000L))
+    }
+
+    @Test
+    fun computeProgressPositionInterpolatesAndClamps() {
+        assertEquals(
+            15_000L,
+            IslandMath.computeProgressPositionMs(
+                positionMs = 10_000L,
+                updateTimeMs = 1_000L,
+                speed = 1f,
+                isPlaying = true,
+                durationMs = 60_000L,
+                nowMs = 6_000L
+            )
+        )
+        assertEquals(
+            10_000L,
+            IslandMath.computeProgressPositionMs(
+                positionMs = 10_000L,
+                updateTimeMs = 1_000L,
+                speed = 1f,
+                isPlaying = false,
+                durationMs = 60_000L,
+                nowMs = 20_000L
+            )
+        )
+        assertEquals(
+            60_000L,
+            IslandMath.computeProgressPositionMs(
+                positionMs = 55_000L,
+                updateTimeMs = 1_000L,
+                speed = 2f,
+                isPlaying = true,
+                durationMs = 60_000L,
+                nowMs = 10_000L
+            )
+        )
+        assertEquals(0.25f, IslandMath.progressFraction(15_000L, 60_000L), 0.001f)
+        assertEquals(0f, IslandMath.progressFraction(15_000L, 0L), 0.001f)
+    }
+
+    @Test
+    fun expandedWidthAndLerpRespectBounds() {
+        assertEquals(672, IslandMath.expandedWidthPx(screenWidthPx = 720, horizontalMarginPx = 24, maxWidthPx = 720))
+        assertEquals(720, IslandMath.expandedWidthPx(screenWidthPx = 1080, horizontalMarginPx = 24, maxWidthPx = 720))
+        assertEquals(50f, IslandMath.lerp(0f, 100f, 0.5f), 0.001f)
+        assertEquals(103f, IslandMath.lerp(0f, 100f, 1.03f), 0.001f)
+    }
+
+    @Test
+    fun pickGlowColorPrefersSaturatedAndFallsBackSafely() {
+        assertEquals(IslandMath.DEFAULT_GLOW_COLOR, IslandMath.pickGlowColor(intArrayOf()))
+        assertEquals(
+            IslandMath.DEFAULT_GLOW_COLOR,
+            IslandMath.pickGlowColor(intArrayOf(0x00FF0000, 0xFF000000.toInt(), 0xFFFFFFFF.toInt()))
+        )
+        val pixels = intArrayOf(
+            0xFF808080.toInt(),
+            0xFF808080.toInt(),
+            0xFFDC3C3C.toInt(),
+            0xFFDC3C3C.toInt()
+        )
+        assertEquals(0xFFDC3C3C.toInt(), IslandMath.pickGlowColor(pixels))
+    }
 }
