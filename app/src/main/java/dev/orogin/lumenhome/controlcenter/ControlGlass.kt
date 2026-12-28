@@ -18,67 +18,121 @@ import dev.orogin.lumenhome.launcher.Glass
 import java.lang.ref.WeakReference
 import kotlin.math.abs
 
+/** Builds a continuous superellipse (squircle) path into [out] without allocations. */
+internal fun buildSuperellipsePath(
+    out: Path,
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    radius: Float
+) {
+    out.reset()
+    val w = right - left
+    val h = bottom - top
+    if (w <= 0f || h <= 0f) return
+    val k = ControlCenterMath.superellipseCornerK(radius, w, h)
+    val c = k * 0.36f
+    out.moveTo(left + k, top)
+    out.lineTo(right - k, top)
+    out.cubicTo(right - c, top, right, top + c, right, top + k)
+    out.lineTo(right, bottom - k)
+    out.cubicTo(right, bottom - c, right - c, bottom, right - k, bottom)
+    out.lineTo(left + k, bottom)
+    out.cubicTo(left + c, bottom, left, bottom - c, left, bottom - k)
+    out.lineTo(left, top + k)
+    out.cubicTo(left, top + c, left + c, top, left + k, top)
+    out.close()
+}
+
 /**
- * Reusable zero-allocation Liquid Glass surface painter for Control Center cards/tiles.
- * Uses normalized 0..1 sheen and diagonal 3-stop rim (#55FFFFFF -> #08FFFFFF -> #25FFFFFF).
+ * Zero-allocation Liquid Glass surface painter with continuous superellipse corners,
+ * lighter ~18% glass fill, soft top sheen, and crisp 1dp diagonal specular rim.
  */
 internal class GlassSurfacePainter(density: Float, private val radiusPx: Float) {
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFFFF }
+    private val strokeWidthPx = 1f * density
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GLASS_INACTIVE_FILL }
     private val sheenShader = LinearGradient(
-        0f, 0f, 0f, 1f, 0x20FFFFFF, 0x05FFFFFF, Shader.TileMode.CLAMP
+        0f, 0f, 0f, 1f, 0x26FFFFFF, 0x06FFFFFF, Shader.TileMode.CLAMP
     )
     private val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = sheenShader }
     private val sheenMatrix = Matrix()
 
     private val rimShader = LinearGradient(
         0f, 0f, 1f, 1f,
-        intArrayOf(0x55FFFFFF, 0x08FFFFFF, 0x25FFFFFF),
-        floatArrayOf(0f, 0.5f, 1f),
+        intArrayOf(0x80FFFFFF.toInt(), 0x1CFFFFFF, 0x42FFFFFF),
+        floatArrayOf(0f, 0.48f, 1f),
         Shader.TileMode.CLAMP
     )
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1f * density
+        strokeWidth = strokeWidthPx
         shader = rimShader
     }
     private val rimMatrix = Matrix()
-    private val rect = RectF()
-    private val strokeRect = RectF()
+    private val fillPath = Path()
+    private val strokePath = Path()
+    private var lastW = -1
+    private var lastH = -1
 
-    fun draw(canvas: Canvas, width: Int, height: Int, fillColor: Int) {
-        if (width <= 0 || height <= 0) return
+    private fun ensurePaths(width: Int, height: Int) {
+        if (width == lastW && height == lastH) return
+        lastW = width
+        lastH = height
         val w = width.toFloat()
         val h = height.toFloat()
-        val r = minOf(radiusPx, minOf(w, h) / 2f)
-        rect.set(0f, 0f, w, h)
-        fillPaint.color = fillColor
-        canvas.drawRoundRect(rect, r, r, fillPaint)
+        val half = strokeWidthPx / 2f
+        buildSuperellipsePath(fillPath, 0f, 0f, w, h, radiusPx)
+        buildSuperellipsePath(strokePath, half, half, w - half, h - half, maxOf(0f, radiusPx - half))
 
         sheenMatrix.setScale(1f, h)
         sheenShader.setLocalMatrix(sheenMatrix)
-        canvas.drawRoundRect(rect, r, r, sheenPaint)
 
-        val half = rimPaint.strokeWidth / 2f
-        strokeRect.set(half, half, w - half, h - half)
-        val sw = maxOf(1f, strokeRect.width())
-        val sh = maxOf(1f, strokeRect.height())
+        val sw = maxOf(1f, w - strokeWidthPx)
+        val sh = maxOf(1f, h - strokeWidthPx)
         val rimEndX = if (sw > sh * 1.6f) sh * 1.2f else sw
         rimMatrix.setScale(rimEndX, sh)
         rimMatrix.postTranslate(half, half)
         rimShader.setLocalMatrix(rimMatrix)
-        val sr = maxOf(0f, r - half)
-        canvas.drawRoundRect(strokeRect, sr, sr, rimPaint)
+    }
+
+    fun getClipPath(width: Int, height: Int): Path {
+        ensurePaths(width, height)
+        return fillPath
+    }
+
+    fun draw(canvas: Canvas, width: Int, height: Int, fillColor: Int = GLASS_INACTIVE_FILL, drawSheen: Boolean = true) {
+        if (width <= 0 || height <= 0) return
+        ensurePaths(width, height)
+        fillPaint.color = fillColor
+        canvas.drawPath(fillPath, fillPaint)
+        if (drawSheen) {
+            canvas.drawPath(fillPath, sheenPaint)
+        }
+        canvas.drawPath(strokePath, rimPaint)
+    }
+
+    companion object {
+        const val GLASS_INACTIVE_FILL = 0x2EFFFFFF // ~18% white frosted glass
+        const val GLASS_ACTIVE_FILL = 0xF2FFFFFF.toInt() // crisp white active state
+        const val CIRCLE_INACTIVE_FILL = 0x33FFFFFF // clearly visible inactive circle (~20% white)
+        const val CIRCLE_RIM_COLOR = 0x38FFFFFF
+        const val DARK_ICON_COLOR = 0xFF141820.toInt()
     }
 }
 
-/** Fullscreen cached blurred wallpaper backdrop tinted dark (never a screen capture). */
+/** Fullscreen cached blurred wallpaper backdrop with a lighter dark veil (never a screen capture). */
 internal class BackdropBlurView(context: Context) : View(context) {
     private var cachedBlurRef: WeakReference<Bitmap>? = null
     private var blurShader: BitmapShader? = null
     private val blurPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val blurMatrix = Matrix()
-    private val tintPaint = Paint().apply { color = 0xA60B0B0F.toInt() }
-    private val fallbackPaint = Paint().apply { color = 0xD90B0B0F.toInt() }
+    private val tintPaint = Paint().apply { color = 0x590B0E14 } // ~35% veil so wallpaper glows through
+    private val fallbackPaint = Paint().apply { color = 0x99121620.toInt() }
+
+    init {
+        isForceDarkAllowed = false
+    }
 
     override fun onDraw(canvas: Canvas) {
         val blur = IslandBackdrop.getBlur()
@@ -110,7 +164,8 @@ internal class BackdropBlurView(context: Context) : View(context) {
 internal enum class ControlIconKind {
     WIFI, DATA, HOTSPOT, AIRPLANE,
     BLUETOOTH, RINGER_NORMAL, RINGER_VIBRATE, RINGER_SILENT,
-    DND, TORCH, ROTATE, LOCATION,
+    DND, TORCH, ROTATE, LOCATION, DISPLAY,
+    SETTINGS, CHEVRON_RIGHT, MUSIC_NOTE,
     BRIGHTNESS, VOLUME,
     PREV, PLAY, PAUSE, NEXT
 }
@@ -130,6 +185,10 @@ internal class ControlGlyphView(
     }
     private val path = Path()
     private val rect = RectF()
+
+    init {
+        isForceDarkAllowed = false
+    }
 
     fun setState(nextKind: ControlIconKind, color: Int) {
         if (kind != nextKind || fillPaint.color != color) {
@@ -158,7 +217,6 @@ internal class ControlGlyphView(
                 }
             }
             ControlIconKind.DATA -> {
-                // Up/down arrows.
                 canvas.drawLine(cx - 4f * u, cy + 6f * u, cx - 4f * u, cy - 6f * u, strokePaint)
                 canvas.drawLine(cx - 7f * u, cy - 3f * u, cx - 4f * u, cy - 6f * u, strokePaint)
                 canvas.drawLine(cx - 1f * u, cy - 3f * u, cx - 4f * u, cy - 6f * u, strokePaint)
@@ -223,7 +281,6 @@ internal class ControlGlyphView(
                 }
             }
             ControlIconKind.DND -> {
-                // Crescent moon drawn with arcs (no PorterDuff clear needed on hardware layer).
                 path.reset()
                 rect.set(cx - 7f * u, cy - 7f * u, cx + 7f * u, cy + 7f * u)
                 path.arcTo(rect, 35f, 240f, false)
@@ -254,6 +311,37 @@ internal class ControlGlyphView(
                 path.close()
                 canvas.drawPath(path, strokePaint)
                 canvas.drawCircle(cx, cy - 2.5f * u, 2f * u, fillPaint)
+            }
+            ControlIconKind.DISPLAY -> {
+                rect.set(cx - 8.5f * u, cy - 6f * u, cx + 8.5f * u, cy + 5f * u)
+                canvas.drawRoundRect(rect, 2f * u, 2f * u, strokePaint)
+                canvas.drawLine(cx, cy + 5f * u, cx, cy + 8.5f * u, strokePaint)
+                canvas.drawLine(cx - 4.5f * u, cy + 8.5f * u, cx + 4.5f * u, cy + 8.5f * u, strokePaint)
+            }
+            ControlIconKind.SETTINGS -> {
+                // Original rounded hexagon gear outline.
+                path.reset()
+                val r = 7.6f * u
+                for (i in 0 until 6) {
+                    val angle = i * Math.PI / 3.0 - Math.PI / 2.0
+                    val x = cx + (Math.cos(angle) * r).toFloat()
+                    val y = cy + (Math.sin(angle) * r).toFloat()
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                canvas.drawPath(path, strokePaint)
+                canvas.drawCircle(cx, cy, 2.7f * u, strokePaint)
+            }
+            ControlIconKind.CHEVRON_RIGHT -> {
+                canvas.drawLine(cx - 2.5f * u, cy - 4.5f * u, cx + 2.5f * u, cy, strokePaint)
+                canvas.drawLine(cx + 2.5f * u, cy, cx - 2.5f * u, cy + 4.5f * u, strokePaint)
+            }
+            ControlIconKind.MUSIC_NOTE -> {
+                canvas.drawCircle(cx - 3.5f * u, cy + 5.5f * u, 2.8f * u, fillPaint)
+                canvas.drawLine(cx - 1f * u, cy + 5.5f * u, cx - 1f * u, cy - 7f * u, strokePaint)
+                canvas.drawLine(cx - 1f * u, cy - 7f * u, cx + 6f * u, cy - 5f * u, strokePaint)
+                canvas.drawLine(cx + 6f * u, cy - 5f * u, cx + 6f * u, cy + 4f * u, strokePaint)
+                canvas.drawCircle(cx + 3.5f * u, cy + 4f * u, 2.6f * u, fillPaint)
             }
             ControlIconKind.BRIGHTNESS -> {
                 canvas.drawCircle(cx, cy, 4f * u, fillPaint)
@@ -321,7 +409,7 @@ internal class ControlGlyphView(
     }
 }
 
-/** Tall rounded Liquid Glass vertical slider (zero allocations in onDraw). */
+/** Tall superellipse glass vertical slider with light track, bright white fill, and dark icon. */
 internal class VerticalSliderView(
     context: Context,
     private val iconKind: ControlIconKind,
@@ -329,18 +417,18 @@ internal class VerticalSliderView(
     private val onIconTap: (() -> Unit)? = null
 ) : View(context) {
     private val d = resources.displayMetrics.density
-    private val radius = 28f * d
+    private val radius = 26f * d
     private val surface = GlassSurfacePainter(d, radius)
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE6FFFFFF.toInt() }
-    private val clipPath = Path()
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GlassSurfacePainter.GLASS_ACTIVE_FILL }
     private val fillRect = RectF()
-    private val iconDrawable = ControlGlyphView(context, iconKind, 0xFF141820.toInt())
+    private val iconDrawable = ControlGlyphView(context, iconKind, GlassSurfacePainter.DARK_ICON_COLOR)
 
     private var fraction = 0.5f
     private var downY = 0f
     private var dragging = false
 
     init {
+        isForceDarkAllowed = false
         isClickable = true
         isFocusable = true
     }
@@ -367,20 +455,17 @@ internal class VerticalSliderView(
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
-        val r = minOf(radius, w / 2f)
-        surface.draw(canvas, width, height, 0x29FFFFFF)
+        surface.draw(canvas, width, height, GlassSurfacePainter.GLASS_INACTIVE_FILL, drawSheen = true)
 
-        clipPath.reset()
-        fillRect.set(0f, 0f, w, h)
-        clipPath.addRoundRect(fillRect, r, r, Path.Direction.CW)
+        val clip = surface.getClipPath(width, height)
         val save = canvas.save()
-        canvas.clipPath(clipPath)
+        canvas.clipPath(clip)
         val fillTop = h * (1f - fraction)
         fillRect.set(0f, fillTop, w, h)
         canvas.drawRect(fillRect, fillPaint)
         canvas.restoreToCount(save)
 
-        val iconColor = if (fraction > 0.22f) 0xFF141820.toInt() else Color.WHITE
+        val iconColor = if (fraction > 0.18f) GlassSurfacePainter.DARK_ICON_COLOR else Color.WHITE
         iconDrawable.setState(iconKind, iconColor)
         val iconSave = canvas.save()
         canvas.translate((w - iconDrawable.width) / 2f, h - iconDrawable.height - 16f * d)

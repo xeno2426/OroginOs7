@@ -462,6 +462,7 @@ class IslandOverlayService : Service() {
         var downY = 0f
         var triggered = false
         val handle = View(this).apply {
+            isForceDarkAllowed = false
             setBackgroundColor(Color.TRANSPARENT)
             setOnApplyWindowInsetsListener { _, insets ->
                 val top = insets.displayCutout?.safeInsetTop ?: 0

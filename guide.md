@@ -10,7 +10,7 @@ Kotlin, Android Views and Canvas. No Compose, WebView, AppWidgetHost or RenderSc
 Target: Redmi 9i, Android 10, MIUI 12, 32-bit armeabi-v7a, 720x1600, not rooted.
 minSdk 29, targetSdk 29. Original assets and names only.
 
-## State: 0.6.0-phase5 (versionCode 19)
+## State: 0.6.1-phase5 (versionCode 20)
 Seen working on device: home, drawer, search, swipe up, crash recovery, grid, dock,
 folders, drag from drawer, wallpaper, glass, reboot persistence,
 clock/battery/weather cards, widget resize outline and drag-after-long-press (0.4.2),
@@ -18,7 +18,7 @@ drawer Apps/Widgets tabs and widget gallery drag-and-drop (0.4.3),
 Task 3 look and two independent photo cards (0.4.4),
 raw xxhdpi squircle icon filling across drawer/home/dock/folders (0.4.5),
 Island Steps A & B: pill stability, pull strip, landscape hide, Liquid Glass capsule, expanded card with art/progress/controls/glow (0.5.1–0.5.2).
-Not verified on device: stronger dock rim on dark wallpapers (0.4.5), 6dp icon-to-label gap polish (0.5.0), Control Center (0.6.0).
+Not verified on device: stronger dock rim on dark wallpapers (0.4.5), 6dp icon-to-label gap polish (0.5.0), Control Center visual overhaul Step A + Force Dark opt-out across all overlays (0.6.1).
 
 ## Code map (app/src/main/java/dev/orogin/lumenhome)
 - launcher/HomeActivity: home, drawer, menus, image pickers (`pending_photo_id` in prefs), legacy photo migration, recovery screen (disables Island & Control Center on crash-loop), `onResume`/`onPause` syncState & `IslandBackdrop` foreground/blur updates
@@ -29,8 +29,8 @@ Not verified on device: stronger dock rim on dark wallpapers (0.4.5), 6dp icon-t
 - launcher/DrawerView, AppList.kt, AppLoader.kt: drawer Apps/Widgets tabs, search, live card gallery, adapter (6dp gap), raw xxhdpi squircle icon loader & `_sq2` cache
 - launcher/SlotLayout.kt: layout model; launcher/Glass.kt: wallpaper, cached box blur, 3-stop rim & inner sheen GlassDrawable
 - launcher/MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, Control Center toggle, overlay, background pop-up, notification access, WRITE_SETTINGS, DND access, and last 5 Island hide reasons
-- island/: IslandMath, IslandPrefs, IslandBackdrop, MediaState, MediaArt, MediaTracker (shared with Control Center), IslandNotificationListener (media sessions only), IslandPillView, IslandOverlayService
-- controlcenter/: ControlCenterMath, ControlCenterPrefs, SystemControls (public API 29 + dynamic Xiaomi brightness max), ControlGlass, ControlCenterPanelView, ControlCenterService (independent 72x24dp top-right portrait trigger strip)
+- island/: IslandMath, IslandPrefs, IslandBackdrop, MediaState, MediaArt, MediaTracker (shared with Control Center), IslandNotificationListener (media sessions only), IslandPillView (`isForceDarkAllowed=false`), IslandOverlayService (`pullHandleView` `isForceDarkAllowed=false`)
+- controlcenter/: ControlCenterMath, ControlCenterPrefs, SystemControls (public API 29, dynamic Xiaomi brightness max, sticky battery, Settings/Display shortcuts), ControlGlass (superellipse paths, ~18% glass, crisp 1dp rim, lighter veil, Force Dark opt-out), ControlCenterPanelView (OriginOS layout, header, Volume left / Brightness right, 4 square toggles, ScrollView-safe swipe-up close), ControlCenterService
 
 ## Data (do not break existing saves)
 SharedPreferences lumen_layout, key "slots", one "slot value" per line.

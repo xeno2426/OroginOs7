@@ -80,4 +80,14 @@ object ControlCenterMath {
             else -> RINGER_NORMAL
         }
     }
+
+    fun batteryPercent(level: Int, scale: Int): Int {
+        if (scale <= 0 || level < 0) return 0
+        return ((level * 100f) / scale.toFloat()).roundToInt().coerceIn(0, 100)
+    }
+
+    fun superellipseCornerK(radius: Float, width: Float, height: Float): Float {
+        if (radius <= 0f || width <= 0f || height <= 0f) return 0f
+        return minOf(radius * 1.24f, minOf(width, height) / 2f)
+    }
 }

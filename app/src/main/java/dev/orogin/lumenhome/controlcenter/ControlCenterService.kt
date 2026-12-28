@@ -150,6 +150,7 @@ class ControlCenterService : Service() {
         var downY = 0f
         var triggered = false
         val strip = View(this).apply {
+            isForceDarkAllowed = false
             setBackgroundColor(Color.TRANSPARENT)
             setOnApplyWindowInsetsListener { _, insets ->
                 val top = insets.displayCutout?.safeInsetTop ?: 0
@@ -216,7 +217,7 @@ class ControlCenterService : Service() {
                 WindowManager.LayoutParams.FLAG_DIM_BEHIND,
             PixelFormat.TRANSLUCENT
         ).apply {
-            dimAmount = 0.25f
+            dimAmount = 0.08f
         }
         val added = runCatching {
             wm.addView(panel, lp)
@@ -381,6 +382,7 @@ class ControlCenterService : Service() {
             refreshTrigger()
         }
 
+        override fun onSettings() = openShortcut(SystemControls.settingsIntents(), "Settings")
         override fun onWifi() = openShortcut(SystemControls.wifiIntents(), "Wi-Fi panel")
         override fun onMobileData() = openShortcut(SystemControls.mobileDataIntents(), "Mobile data panel")
         override fun onHotspot() = openShortcut(SystemControls.hotspotIntents(), "Hotspot settings")
@@ -436,6 +438,7 @@ class ControlCenterService : Service() {
         }
 
         override fun onLocation() = openShortcut(SystemControls.locationIntents(), "Location settings")
+        override fun onDisplay() = openShortcut(SystemControls.displayIntents(), "Display settings")
 
         override fun onBrightness(fraction: Float, commit: Boolean) {
             val ctrl = controls ?: return

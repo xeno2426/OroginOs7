@@ -173,6 +173,7 @@ class IslandPillView(
     }
 
     init {
+        isForceDarkAllowed = false
         setWillNotDraw(false)
         clipChildren = false
         clipToPadding = false

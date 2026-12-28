@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RectF
@@ -17,10 +16,11 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Space
 import android.widget.TextView
 import androidx.dynamicanimation.animation.FloatPropertyCompat
 import androidx.dynamicanimation.animation.SpringAnimation
@@ -29,12 +29,17 @@ import dev.orogin.lumenhome.core.ui.InsetsHelper
 import dev.orogin.lumenhome.island.IslandMath
 import dev.orogin.lumenhome.island.MediaArt
 import dev.orogin.lumenhome.island.MediaState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 
 /**
- * OriginOS-inspired Liquid Glass Control Center overlay view.
- * Uses cached blurred wallpaper backdrop (never a screen capture), original Canvas icons,
- * SpringAnimation open/close, and zero allocations in draw paths.
+ * OriginOS 7-inspired Liquid Glass Control Center (Step A visuals).
+ * Lighter ~18% glass tiles, crisp 1dp rim, superellipse corners, white active state w/ dark icons,
+ * header (date/battery/settings), connectivity cluster, Airplane/BT pills, Ringer/DND pair,
+ * 2x2 media card beside tall Volume & Brightness sliders, and 4 labelled square toggles.
+ * Uses Force Dark opt-out, zero draw allocations, and ScrollView-compatible swipe-up close.
  */
 class ControlCenterPanelView(
     context: Context,
@@ -44,6 +49,7 @@ class ControlCenterPanelView(
     interface Callbacks {
         fun onCloseRequested()
         fun onClosedSettled()
+        fun onSettings()
         fun onWifi()
         fun onMobileData()
         fun onHotspot()
@@ -54,6 +60,7 @@ class ControlCenterPanelView(
         fun onTorch()
         fun onAutoRotate()
         fun onLocation()
+        fun onDisplay()
         fun onBrightness(fraction: Float, commit: Boolean)
         fun onVolume(fraction: Float, commit: Boolean)
         fun onVolumePanel()
@@ -69,37 +76,43 @@ class ControlCenterPanelView(
     private val closeSwipeThreshold = 36f * d
 
     private val backdrop = BackdropBlurView(context)
+    private val scrollView = ScrollView(context)
     private val contentColumn = LinearLayout(context)
 
-    // Connectivity cluster items.
-    private val wifiBtn = MiniClusterTile(context, ControlIconKind.WIFI, "Wi-Fi") { callbacks.onWifi() }
-    private val dataBtn = MiniClusterTile(context, ControlIconKind.DATA, "Data") { callbacks.onMobileData() }
-    private val hotspotBtn = MiniClusterTile(context, ControlIconKind.HOTSPOT, "Hotspot") { callbacks.onHotspot() }
-    private val airplaneBtn = MiniClusterTile(context, ControlIconKind.AIRPLANE, "Airplane") { callbacks.onAirplane() }
+    // Header.
+    private val dateView = TextView(context)
+    private val batteryView = TextView(context)
+    private val batteryGlyph = BatteryPillView(context)
+    private val settingsBtn = RoundGlassIconButton(context, ControlIconKind.SETTINGS, "Settings") { callbacks.onSettings() }
 
-    // Media card items.
+    // Row 1: Connectivity cluster (left) + Airplane & Bluetooth pills (right).
+    private val wifiRowBtn = ClusterWifiRow(context) { callbacks.onWifi() }
+    private val dataCircleBtn = CircleIconButton(context, ControlIconKind.DATA, "Mobile data") { callbacks.onMobileData() }
+    private val hotspotCircleBtn = CircleIconButton(context, ControlIconKind.HOTSPOT, "Hotspot") { callbacks.onHotspot() }
+    private val airplanePill = PillGlassTile(context, ControlIconKind.AIRPLANE, "Airplane\nmode", showChevron = false) { callbacks.onAirplane() }
+    private val btPill = PillGlassTile(context, ControlIconKind.BLUETOOTH, "Bluetooth", showChevron = true) { callbacks.onBluetooth() }
+
+    // Row 2: Ringer/DND pair + 2x2 Media card (left) beside tall Volume & Brightness sliders (right).
+    private val ringerCircleBtn = CircleIconButton(context, ControlIconKind.RINGER_NORMAL, "Ringer mode") { callbacks.onRinger() }
+    private val dndCircleBtn = CircleIconButton(context, ControlIconKind.DND, "Do Not Disturb") { callbacks.onDnd() }
     private val mediaCard = MediaCardView(context)
-
-    // Quick tiles.
-    private val btTile = QuickGlassTile(context, ControlIconKind.BLUETOOTH, "Bluetooth") { callbacks.onBluetooth() }
-    private val ringerTile = QuickGlassTile(context, ControlIconKind.RINGER_NORMAL, "Sound") { callbacks.onRinger() }
-    private val dndTile = QuickGlassTile(context, ControlIconKind.DND, "DND") { callbacks.onDnd() }
-    private val torchTile = QuickGlassTile(context, ControlIconKind.TORCH, "Torch") { callbacks.onTorch() }
-    private val rotateTile = QuickGlassTile(context, ControlIconKind.ROTATE, "Auto-rotate") { callbacks.onAutoRotate() }
-    private val locationTile = QuickGlassTile(context, ControlIconKind.LOCATION, "Location") { callbacks.onLocation() }
-
-    // Tall vertical sliders.
-    private val brightnessSlider = VerticalSliderView(
-        context,
-        ControlIconKind.BRIGHTNESS,
-        onFractionChanged = { f, commit -> callbacks.onBrightness(f, commit) }
-    )
     private val volumeSlider = VerticalSliderView(
         context,
         ControlIconKind.VOLUME,
         onFractionChanged = { f, commit -> callbacks.onVolume(f, commit) },
         onIconTap = { callbacks.onVolumePanel() }
     )
+    private val brightnessSlider = VerticalSliderView(
+        context,
+        ControlIconKind.BRIGHTNESS,
+        onFractionChanged = { f, commit -> callbacks.onBrightness(f, commit) }
+    )
+
+    // Row 3: 4 labelled square toggles.
+    private val rotateTile = SquareToggleTile(context, ControlIconKind.ROTATE, "Auto-rotate") { callbacks.onAutoRotate() }
+    private val torchTile = SquareToggleTile(context, ControlIconKind.TORCH, "Torch") { callbacks.onTorch() }
+    private val locationTile = SquareToggleTile(context, ControlIconKind.LOCATION, "Location") { callbacks.onLocation() }
+    private val displayTile = SquareToggleTile(context, ControlIconKind.DISPLAY, "Display") { callbacks.onDisplay() }
 
     private var openProgress = 0f
     private var isOpenTarget = false
@@ -130,79 +143,152 @@ class ControlCenterPanelView(
     }
 
     init {
+        isForceDarkAllowed = false
         isFocusable = true
         isFocusableInTouchMode = true
 
         backdrop.setOnClickListener { callbacks.onCloseRequested() }
         addView(backdrop, LayoutParams(-1, -1))
 
-        val hPad = (16 * d).toInt()
+        val hPad = (18 * d).toInt()
         val gap = (12 * d).toInt()
+        val colGap = (14 * d).toInt()
         contentColumn.apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(hPad, topInsetPx(), hPad, (24 * d).toInt())
-            // Consume clicks inside the column so tapping gaps doesn't close prematurely.
-            isClickable = true
+            setPadding(hPad, topInsetPx(), hPad, (20 * d).toInt())
+            // Tapping empty space inside the scroll viewport closes the panel; tiles consume their own clicks.
+            setOnClickListener { callbacks.onCloseRequested() }
         }
 
-        // Top subtle pill indicator / swipe area.
-        contentColumn.addView(HandleBarView(context), LinearLayout.LayoutParams(-1, (20 * d).toInt()))
+        // Header: Date + Battery (left), Settings circle (right).
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val headerInfo = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        dateView.apply {
+            textSize = 14.5f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(0xF5FFFFFF.toInt())
+            maxLines = 1
+        }
+        batteryView.apply {
+            textSize = 13f
+            fontFeatureSettings = "tnum"
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(0xD9FFFFFF.toInt())
+            maxLines = 1
+        }
+        headerInfo.addView(dateView, LinearLayout.LayoutParams(-2, -2))
+        headerInfo.addView(batteryGlyph, LinearLayout.LayoutParams((22 * d).toInt(), (12 * d).toInt()).apply {
+            marginStart = (12 * d).toInt()
+        })
+        headerInfo.addView(batteryView, LinearLayout.LayoutParams(-2, -2).apply {
+            marginStart = (5 * d).toInt()
+        })
+        header.addView(headerInfo, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(settingsBtn, LinearLayout.LayoutParams((38 * d).toInt(), (38 * d).toInt()))
+        contentColumn.addView(header, LinearLayout.LayoutParams(-1, (40 * d).toInt()))
 
-        // Row 1: Connectivity cluster + Media card (156dp tall).
+        contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (16 * d).toInt(), 0.4f))
+
+        // Row 1: Connectivity cluster (left) + Airplane & Bluetooth pills (right).
+        val row1H = (160 * d).toInt()
         val row1 = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        val row1H = (156 * d).toInt()
-        val cluster = GlassCardContainer(context, 26f * d).apply {
-            orientation = LinearLayout.VERTICAL
-            val innerPad = (10 * d).toInt()
-            setPadding(innerPad, innerPad, innerPad, innerPad)
-            val cRowTop = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-            cRowTop.addView(wifiBtn, LinearLayout.LayoutParams(0, -1, 1f))
-            cRowTop.addView(dataBtn, LinearLayout.LayoutParams(0, -1, 1f))
-            val cRowBot = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-            cRowBot.addView(hotspotBtn, LinearLayout.LayoutParams(0, -1, 1f))
-            cRowBot.addView(airplaneBtn, LinearLayout.LayoutParams(0, -1, 1f))
-            addView(cRowTop, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(cRowBot, LinearLayout.LayoutParams(-1, 0, 1f))
-        }
-        row1.addView(cluster, LinearLayout.LayoutParams(0, row1H, 1f).apply { marginEnd = gap / 2 })
-        row1.addView(mediaCard, LinearLayout.LayoutParams(0, row1H, 1f).apply { marginStart = gap / 2 })
-        contentColumn.addView(row1, LinearLayout.LayoutParams(-1, row1H).apply { topMargin = (6 * d).toInt() })
 
-        // Row 2: 2x2 quick tiles + 2 tall vertical sliders (176dp tall).
+        val cluster = GlassCardContainer(context, 28f * d).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = (12 * d).toInt()
+            setPadding(p, p, p, p)
+            isClickable = true // prevents dead-space taps inside cluster from closing panel
+            addView(wifiRowBtn, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(View(context).apply { setBackgroundColor(0x26FFFFFF) }, LinearLayout.LayoutParams(-1, maxOf(1, (1 * d).toInt())).apply {
+                topMargin = (6 * d).toInt()
+                bottomMargin = (8 * d).toInt()
+                marginStart = (4 * d).toInt()
+                marginEnd = (4 * d).toInt()
+            })
+            val botRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            botRow.addView(dataCircleBtn, LinearLayout.LayoutParams(0, -1, 1f))
+            botRow.addView(hotspotCircleBtn, LinearLayout.LayoutParams(0, -1, 1f))
+            addView(botRow, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        row1.addView(cluster, LinearLayout.LayoutParams(0, row1H, 1f).apply { marginEnd = colGap / 2 })
+
+        val rightPills = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        rightPills.addView(airplanePill, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = gap / 2 })
+        rightPills.addView(btPill, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = gap / 2 })
+        row1.addView(rightPills, LinearLayout.LayoutParams(0, row1H, 1f).apply { marginStart = colGap / 2 })
+        contentColumn.addView(row1, LinearLayout.LayoutParams(-1, row1H))
+
+        contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (16 * d).toInt(), 0.35f))
+
+        // Row 2: Ringer/DND pair + 2x2 Media card (left) beside tall Volume & Brightness sliders (right).
+        val row2H = (260 * d).toInt()
         val row2 = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        val row2H = (176 * d).toInt()
-        val tilesGrid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val tRow1 = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        tRow1.addView(btTile, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = gap / 2 })
-        tRow1.addView(ringerTile, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = gap / 2 })
-        val tRow2 = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        tRow2.addView(dndTile, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = gap / 2 })
-        tRow2.addView(torchTile, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = gap / 2 })
-        tilesGrid.addView(tRow1, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = gap / 2 })
-        tilesGrid.addView(tRow2, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = gap / 2 })
-        row2.addView(tilesGrid, LinearLayout.LayoutParams(0, row2H, 1f).apply { marginEnd = gap / 2 })
+
+        val leftStack = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val pairPill = GlassCardContainer(context, 28f * d).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val padH = (8 * d).toInt()
+            setPadding(padH, (6 * d).toInt(), padH, (6 * d).toInt())
+            isClickable = true
+            addView(ringerCircleBtn, LinearLayout.LayoutParams(0, -1, 1f))
+            addView(View(context).apply { setBackgroundColor(0x2EFFFFFF) }, LinearLayout.LayoutParams(maxOf(1, (1 * d).toInt()), (26 * d).toInt()))
+            addView(dndCircleBtn, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        leftStack.addView(pairPill, LinearLayout.LayoutParams(-1, (68 * d).toInt()))
+        leftStack.addView(mediaCard, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = (14 * d).toInt() })
+        row2.addView(leftStack, LinearLayout.LayoutParams(0, row2H, 1f).apply { marginEnd = colGap / 2 })
 
         val slidersRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        slidersRow.addView(brightnessSlider, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = gap / 2 })
-        slidersRow.addView(volumeSlider, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = gap / 2 })
-        row2.addView(slidersRow, LinearLayout.LayoutParams(0, row2H, 1f).apply { marginStart = gap / 2 })
-        contentColumn.addView(row2, LinearLayout.LayoutParams(-1, row2H).apply { topMargin = gap })
+        slidersRow.addView(volumeSlider, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = gap / 2 })
+        slidersRow.addView(brightnessSlider, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = gap / 2 })
+        row2.addView(slidersRow, LinearLayout.LayoutParams(0, row2H, 1f).apply { marginStart = colGap / 2 })
+        contentColumn.addView(row2, LinearLayout.LayoutParams(-1, row2H))
 
-        // Row 3: Auto-rotate + Location (74dp tall).
-        val row3 = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        val row3H = (74 * d).toInt()
-        row3.addView(rotateTile, LinearLayout.LayoutParams(0, row3H, 1f).apply { marginEnd = gap / 2 })
-        row3.addView(locationTile, LinearLayout.LayoutParams(0, row3H, 1f).apply { marginStart = gap / 2 })
-        contentColumn.addView(row3, LinearLayout.LayoutParams(-1, row3H).apply { topMargin = gap })
+        contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (20 * d).toInt(), 0.7f))
 
-        val colW = minOf(resources.displayMetrics.widthPixels, (392 * d).toInt())
-        addView(contentColumn, LayoutParams(colW, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        // Row 3: 4 labelled square toggles.
+        val row3 = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        val tGap = (6 * d).toInt()
+        row3.addView(rotateTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = tGap })
+        row3.addView(torchTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = tGap; marginEnd = tGap })
+        row3.addView(locationTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = tGap; marginEnd = tGap })
+        row3.addView(displayTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = tGap })
+        contentColumn.addView(row3, LinearLayout.LayoutParams(-1, -2))
+
+        contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (14 * d).toInt(), 0.55f))
+        contentColumn.addView(HandleBarView(context), LinearLayout.LayoutParams(-1, (16 * d).toInt()))
+
+        val colW = minOf(resources.displayMetrics.widthPixels, (412 * d).toInt())
+        val scrollHost = FrameLayout(context).apply {
+            addView(contentColumn, LayoutParams(colW, -1, Gravity.CENTER_HORIZONTAL))
+        }
+        scrollView.apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isForceDarkAllowed = false
+            addView(scrollHost, LayoutParams(-1, -2))
+        }
+        addView(scrollView, LayoutParams(-1, -1))
 
         setOnApplyWindowInsetsListener { _, insets ->
             val top = insets.displayCutout?.safeInsetTop ?: 0
             if (top != cutoutTopPx) {
                 cutoutTopPx = top
-                contentColumn.setPadding(hPad, topInsetPx(), hPad, (24 * d).toInt())
+                contentColumn.setPadding(hPad, topInsetPx(), hPad, (20 * d).toInt())
             }
             insets
         }
@@ -215,75 +301,35 @@ class ControlCenterPanelView(
     }
 
     fun bindControls(state: ControlState) {
-        wifiBtn.setActive(state.wifiOn, 0xFF2E7CF6.toInt())
-        dataBtn.setActive(false, 0xFF34C759.toInt())
-        hotspotBtn.setActive(false, 0xFF34C759.toInt())
-        airplaneBtn.setActive(false, 0xFFFF9500.toInt())
+        dateView.text = SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date())
+        batteryView.text = "${state.batteryPercent}%"
+        batteryGlyph.setState(state.batteryPercent, state.isCharging)
 
-        btTile.update(
-            active = state.bluetoothOn,
-            activeColor = 0xFF2E7CF6.toInt(),
-            icon = ControlIconKind.BLUETOOTH,
-            label = "Bluetooth",
-            subtitle = if (state.bluetoothOn) "On" else "Off"
-        )
-        val (ringerIcon, ringerSub, ringerActive) = when (state.ringerMode) {
-            AudioManager.RINGER_MODE_SILENT -> Triple(ControlIconKind.RINGER_SILENT, "Silent", false)
-            AudioManager.RINGER_MODE_VIBRATE -> Triple(ControlIconKind.RINGER_VIBRATE, "Vibrate", true)
-            else -> Triple(ControlIconKind.RINGER_NORMAL, "Sound", true)
+        wifiRowBtn.setActive(state.wifiOn)
+        dataCircleBtn.setActive(false, ControlIconKind.DATA)
+        hotspotCircleBtn.setActive(false, ControlIconKind.HOTSPOT)
+
+        airplanePill.update(active = false, icon = ControlIconKind.AIRPLANE, label = "Airplane\nmode")
+        btPill.update(active = state.bluetoothOn, icon = ControlIconKind.BLUETOOTH, label = "Bluetooth")
+
+        val ringerIcon = when (state.ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> ControlIconKind.RINGER_SILENT
+            AudioManager.RINGER_MODE_VIBRATE -> ControlIconKind.RINGER_VIBRATE
+            else -> ControlIconKind.RINGER_NORMAL
         }
-        ringerTile.update(
-            active = ringerActive,
-            activeColor = 0xFF34C759.toInt(),
-            icon = ringerIcon,
-            label = "Ringer",
-            subtitle = if (state.hasDndAccess) ringerSub else "$ringerSub · No silent"
-        )
-        dndTile.update(
-            active = state.dndOn,
-            activeColor = 0xFF8E5CF6.toInt(),
-            icon = ControlIconKind.DND,
-            label = "DND",
-            subtitle = when {
-                !state.hasDndAccess -> "Allow access"
-                state.dndOn -> "On"
-                else -> "Off"
-            }
-        )
-        torchTile.update(
-            active = state.torchOn,
-            activeColor = 0xFFFFB340.toInt(),
-            icon = ControlIconKind.TORCH,
-            label = "Torch",
-            subtitle = when {
-                !state.torchAvailable -> "Unavailable"
-                state.torchOn -> "On"
-                else -> "Off"
-            }
-        )
-        rotateTile.update(
-            active = state.autoRotateOn,
-            activeColor = 0xFF2E7CF6.toInt(),
-            icon = ControlIconKind.ROTATE,
-            label = "Auto-rotate",
-            subtitle = when {
-                !state.hasWriteSettings -> "Allow access"
-                state.autoRotateOn -> "On"
-                else -> "Off"
-            }
-        )
-        locationTile.update(
-            active = state.locationOn,
-            activeColor = 0xFF2E7CF6.toInt(),
-            icon = ControlIconKind.LOCATION,
-            label = "Location",
-            subtitle = if (state.locationOn) "On · Settings" else "Off · Settings"
-        )
+        ringerCircleBtn.setActive(state.ringerMode != AudioManager.RINGER_MODE_SILENT, ringerIcon)
+        dndCircleBtn.setActive(state.dndOn, ControlIconKind.DND)
 
+        volumeSlider.setFraction(ControlCenterMath.volumeToFraction(state.volume, state.maxVolume))
         brightnessSlider.setFraction(
             ControlCenterMath.brightnessToFraction(state.brightness, state.brightnessMin, state.brightnessMax)
         )
-        volumeSlider.setFraction(ControlCenterMath.volumeToFraction(state.volume, state.maxVolume))
+
+        rotateTile.update(active = state.autoRotateOn, icon = ControlIconKind.ROTATE, label = "Auto-rotate")
+        torchTile.update(active = state.torchOn, icon = ControlIconKind.TORCH, label = "Torch")
+        locationTile.update(active = state.locationOn, icon = ControlIconKind.LOCATION, label = "Location")
+        displayTile.update(active = false, icon = ControlIconKind.DISPLAY, label = "Display")
+
         mediaCard.setPermissionState(state.hasNotificationAccess)
     }
 
@@ -310,9 +356,9 @@ class ControlCenterPanelView(
     private fun applyOpenVisuals(progress: Float) {
         val clamped = progress.coerceIn(0f, 1f)
         backdrop.alpha = clamped
-        contentColumn.alpha = clamped
-        contentColumn.translationY = -36f * d * (1f - progress)
-        val scale = IslandMath.lerp(0.94f, 1f, progress)
+        scrollView.alpha = clamped
+        contentColumn.translationY = -32f * d * (1f - progress)
+        val scale = IslandMath.lerp(0.95f, 1f, progress)
         contentColumn.scaleX = scale
         contentColumn.scaleY = scale
     }
@@ -337,7 +383,8 @@ class ControlCenterPanelView(
             MotionEvent.ACTION_MOVE -> {
                 val dx = ev.rawX - downX
                 val dy = ev.rawY - downY
-                if (dy < -touchSlop && abs(dy) > abs(dx)) {
+                // Close on swipe-up whenever ScrollView can't scroll further down (fits screen or at bottom).
+                if (dy < -touchSlop && abs(dy) > abs(dx) && !scrollView.canScrollVertically(1)) {
                     return true
                 }
             }
@@ -374,11 +421,11 @@ class ControlCenterPanelView(
 
     private class HandleBarView(context: Context) : View(context) {
         private val d = resources.displayMetrics.density
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF }
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x73FFFFFF }
         private val rect = RectF()
 
         override fun onDraw(canvas: Canvas) {
-            val w = 38f * d
+            val w = 40f * d
             val h = 4f * d
             val left = (width - w) / 2f
             val top = (height - h) / 2f
@@ -387,47 +434,83 @@ class ControlCenterPanelView(
         }
     }
 
+    private class BatteryPillView(context: Context) : View(context) {
+        private val d = resources.displayMetrics.density
+        private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.2f * d
+            color = 0xCCFFFFFF.toInt()
+        }
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE6FFFFFF.toInt() }
+        private val rect = RectF()
+        private var percent = 0
+
+        fun setState(pct: Int, charging: Boolean) {
+            percent = pct.coerceIn(0, 100)
+            fill.color = when {
+                charging -> 0xFF4CD964.toInt()
+                percent <= 20 -> 0xFFFFB340.toInt()
+                else -> 0xE6FFFFFF.toInt()
+            }
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val capW = 2f * d
+            val bodyR = w - capW - 1f * d
+            val strokeHalf = outline.strokeWidth / 2f
+            rect.set(strokeHalf, strokeHalf, bodyR - strokeHalf, h - strokeHalf)
+            canvas.drawRoundRect(rect, 3f * d, 3f * d, outline)
+            val pad = 2f * d
+            val innerMax = (bodyR - 2f * pad).coerceAtLeast(1f)
+            val innerW = innerMax * (percent / 100f)
+            if (innerW > 0.5f) {
+                rect.set(pad, pad, pad + innerW, h - pad)
+                canvas.drawRoundRect(rect, 1.5f * d, 1.5f * d, fill)
+            }
+            rect.set(bodyR + 0.6f * d, h * 0.3f, w, h * 0.7f)
+            canvas.drawRoundRect(rect, 1f * d, 1f * d, fill)
+        }
+    }
+
     private class GlassCardContainer(context: Context, radiusPx: Float) : LinearLayout(context) {
         private val surface = GlassSurfacePainter(resources.displayMetrics.density, radiusPx)
         init {
+            isForceDarkAllowed = false
             setWillNotDraw(false)
         }
 
         override fun onDraw(canvas: Canvas) {
-            surface.draw(canvas, width, height, 0x24FFFFFF)
+            surface.draw(canvas, width, height, GlassSurfacePainter.GLASS_INACTIVE_FILL)
         }
     }
 
-    private class MiniClusterTile(
+    private class RoundGlassIconButton(
         context: Context,
-        iconKind: ControlIconKind,
-        label: String,
+        kind: ControlIconKind,
+        description: String,
         onClick: () -> Unit
-    ) : LinearLayout(context) {
+    ) : FrameLayout(context) {
         private val d = resources.displayMetrics.density
-        private val badge = CircleBadgeView(context, iconKind)
-        private val labelView = TextView(context)
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GlassSurfacePainter.GLASS_INACTIVE_FILL }
+        private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1f * d
+            color = 0x59FFFFFF
+        }
+        private val glyph = ControlGlyphView(context, kind, Color.WHITE)
 
         init {
-            orientation = VERTICAL
-            gravity = Gravity.CENTER
+            isForceDarkAllowed = false
+            setWillNotDraw(false)
             isClickable = true
             isFocusable = true
+            contentDescription = description
+            val s = (20 * d).toInt()
+            addView(glyph, LayoutParams(s, s, Gravity.CENTER))
             setOnClickListener { onClick() }
-
-            val badgeSize = (42 * d).toInt()
-            addView(badge, LayoutParams(badgeSize, badgeSize))
-
-            labelView.apply {
-                text = label
-                textSize = 10f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(0xE6FFFFFF.toInt())
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                gravity = Gravity.CENTER
-            }
-            addView(labelView, LayoutParams(-1, -2).apply { topMargin = (3 * d).toInt() })
         }
 
         override fun setPressed(pressed: Boolean) {
@@ -435,35 +518,254 @@ class ControlCenterPanelView(
             alpha = if (pressed) 0.65f else 1f
         }
 
-        fun setActive(active: Boolean, activeColor: Int) {
-            badge.setColors(if (active) activeColor else 0x29FFFFFF, Color.WHITE)
+        override fun onDraw(canvas: Canvas) {
+            val r = minOf(width, height) / 2f
+            canvas.drawCircle(width / 2f, height / 2f, r, fillPaint)
+            canvas.drawCircle(width / 2f, height / 2f, r - rimPaint.strokeWidth / 2f, rimPaint)
+        }
+    }
+
+    private class ClusterWifiRow(context: Context, onClick: () -> Unit) : LinearLayout(context) {
+        private val d = resources.displayMetrics.density
+        private val badge = CircleBadgeView(context, ControlIconKind.WIFI)
+        private val labelView = TextView(context)
+
+        init {
+            isForceDarkAllowed = false
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Wi-Fi"
+            setPadding((2 * d).toInt(), 0, (4 * d).toInt(), 0)
+            setOnClickListener { onClick() }
+
+            val bs = (44 * d).toInt()
+            addView(badge, LayoutParams(bs, bs))
+            labelView.apply {
+                text = "Wi-Fi"
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(Color.WHITE)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            addView(labelView, LayoutParams(0, -2, 1f).apply { marginStart = (10 * d).toInt() })
         }
 
-        private class CircleBadgeView(context: Context, iconKind: ControlIconKind) : View(context) {
-            private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x29FFFFFF }
-            private val glyph = ControlGlyphView(context, iconKind, Color.WHITE)
+        fun setActive(active: Boolean) {
+            badge.setState(active, ControlIconKind.WIFI)
+        }
 
-            fun setColors(bg: Int, fg: Int) {
-                bgPaint.color = bg
-                glyph.setState(nextKind = currentKind, color = fg)
+        override fun setPressed(pressed: Boolean) {
+            super.setPressed(pressed)
+            alpha = if (pressed) 0.65f else 1f
+        }
+    }
+
+    private class CircleIconButton(
+        context: Context,
+        kind: ControlIconKind,
+        description: String,
+        onClick: () -> Unit
+    ) : FrameLayout(context) {
+        private val badge = CircleBadgeView(context, kind)
+
+        init {
+            isForceDarkAllowed = false
+            isClickable = true
+            isFocusable = true
+            contentDescription = description
+            val bs = (46 * resources.displayMetrics.density).toInt()
+            addView(badge, LayoutParams(bs, bs, Gravity.CENTER))
+            setOnClickListener { onClick() }
+        }
+
+        fun setActive(active: Boolean, kind: ControlIconKind) {
+            badge.setState(active, kind)
+        }
+
+        override fun setPressed(pressed: Boolean) {
+            super.setPressed(pressed)
+            alpha = if (pressed) 0.65f else 1f
+        }
+    }
+
+    private class CircleBadgeView(context: Context, private var kind: ControlIconKind) : View(context) {
+        private val d = resources.displayMetrics.density
+        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GlassSurfacePainter.CIRCLE_INACTIVE_FILL }
+        private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 0.8f * d
+            color = GlassSurfacePainter.CIRCLE_RIM_COLOR
+        }
+        private val glyph = ControlGlyphView(context, kind, Color.WHITE)
+        private var active = false
+
+        init {
+            isForceDarkAllowed = false
+        }
+
+        fun setState(nextActive: Boolean, nextKind: ControlIconKind) {
+            active = nextActive
+            kind = nextKind
+            bgPaint.color = if (active) GlassSurfacePainter.GLASS_ACTIVE_FILL else GlassSurfacePainter.CIRCLE_INACTIVE_FILL
+            rimPaint.color = if (active) Color.TRANSPARENT else GlassSurfacePainter.CIRCLE_RIM_COLOR
+            glyph.setState(nextKind, if (active) GlassSurfacePainter.DARK_ICON_COLOR else Color.WHITE)
+            invalidate()
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            val s = (minOf(w, h) * 0.54f).toInt().coerceAtLeast(1)
+            glyph.measure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY))
+            glyph.layout(0, 0, s, s)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val r = minOf(width, height) / 2f
+            canvas.drawCircle(width / 2f, height / 2f, r, bgPaint)
+            if (rimPaint.color != Color.TRANSPARENT) {
+                canvas.drawCircle(width / 2f, height / 2f, r - rimPaint.strokeWidth / 2f, rimPaint)
+            }
+            val save = canvas.save()
+            canvas.translate((width - glyph.width) / 2f, (height - glyph.height) / 2f)
+            glyph.draw(canvas)
+            canvas.restoreToCount(save)
+        }
+    }
+
+    private class PillGlassTile(
+        context: Context,
+        iconKind: ControlIconKind,
+        label: String,
+        private val showChevron: Boolean,
+        onClick: () -> Unit
+    ) : LinearLayout(context) {
+        private val d = resources.displayMetrics.density
+        private val surface = GlassSurfacePainter(d, 28f * d)
+        private val badge = CircleBadgeView(context, iconKind)
+        private val labelView = TextView(context)
+        private val chevronView = ControlGlyphView(context, ControlIconKind.CHEVRON_RIGHT, 0xA6FFFFFF.toInt())
+        private var fillColor = GlassSurfacePainter.GLASS_INACTIVE_FILL
+
+        init {
+            isForceDarkAllowed = false
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setWillNotDraw(false)
+            isClickable = true
+            isFocusable = true
+            val pad = (12 * d).toInt()
+            setPadding(pad, 0, pad, 0)
+            setOnClickListener { onClick() }
+
+            val bs = (44 * d).toInt()
+            addView(badge, LayoutParams(bs, bs))
+            labelView.apply {
+                text = label
+                textSize = 13f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(Color.WHITE)
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            addView(labelView, LayoutParams(0, -2, 1f).apply { marginStart = (10 * d).toInt() })
+            if (showChevron) {
+                addView(chevronView, LayoutParams((14 * d).toInt(), (14 * d).toInt()))
+            }
+        }
+
+        fun update(active: Boolean, icon: ControlIconKind, label: String) {
+            fillColor = if (active) GlassSurfacePainter.GLASS_ACTIVE_FILL else GlassSurfacePainter.GLASS_INACTIVE_FILL
+            val fg = if (active) GlassSurfacePainter.DARK_ICON_COLOR else Color.WHITE
+            badge.setState(active, icon)
+            labelView.text = label
+            labelView.setTextColor(fg)
+            if (showChevron) {
+                chevronView.setState(ControlIconKind.CHEVRON_RIGHT, if (active) 0x99141820.toInt() else 0xA6FFFFFF.toInt())
+            }
+            invalidate()
+        }
+
+        override fun setPressed(pressed: Boolean) {
+            super.setPressed(pressed)
+            alpha = if (pressed) 0.65f else 1f
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            surface.draw(canvas, width, height, fillColor, drawSheen = fillColor != GlassSurfacePainter.GLASS_ACTIVE_FILL)
+        }
+    }
+
+    private class SquareToggleTile(
+        context: Context,
+        iconKind: ControlIconKind,
+        label: String,
+        onClick: () -> Unit
+    ) : LinearLayout(context) {
+        private val d = resources.displayMetrics.density
+        private val box = SquareBoxView(context, iconKind)
+        private val labelView = TextView(context)
+
+        init {
+            isForceDarkAllowed = false
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+
+            val boxSize = (64 * d).toInt()
+            addView(box, LayoutParams(boxSize, boxSize))
+            labelView.apply {
+                text = label
+                textSize = 11.5f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(0xE6FFFFFF.toInt())
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER
+            }
+            addView(labelView, LayoutParams(-1, -2).apply { topMargin = (7 * d).toInt() })
+        }
+
+        fun update(active: Boolean, icon: ControlIconKind, label: String) {
+            box.setState(active, icon)
+            labelView.text = label
+        }
+
+        override fun setPressed(pressed: Boolean) {
+            super.setPressed(pressed)
+            alpha = if (pressed) 0.65f else 1f
+        }
+
+        private class SquareBoxView(context: Context, iconKind: ControlIconKind) : View(context) {
+            private val d = resources.displayMetrics.density
+            private val surface = GlassSurfacePainter(d, 20f * d)
+            private val glyph = ControlGlyphView(context, iconKind, Color.WHITE)
+            private var active = false
+
+            init {
+                isForceDarkAllowed = false
+            }
+
+            fun setState(nextActive: Boolean, nextKind: ControlIconKind) {
+                active = nextActive
+                glyph.setState(nextKind, if (active) GlassSurfacePainter.DARK_ICON_COLOR else Color.WHITE)
                 invalidate()
             }
 
-            private val currentKind = iconKind
-
             override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
                 super.onSizeChanged(w, h, oldw, oldh)
-                val size = (minOf(w, h) * 0.56f).toInt().coerceAtLeast(1)
-                glyph.measure(
-                    MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY)
-                )
-                glyph.layout(0, 0, size, size)
+                val s = (26 * d).toInt()
+                glyph.measure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY))
+                glyph.layout(0, 0, s, s)
             }
 
             override fun onDraw(canvas: Canvas) {
-                val r = minOf(width, height) / 2f
-                canvas.drawCircle(width / 2f, height / 2f, r, bgPaint)
+                val fill = if (active) GlassSurfacePainter.GLASS_ACTIVE_FILL else GlassSurfacePainter.GLASS_INACTIVE_FILL
+                surface.draw(canvas, width, height, fill, drawSheen = !active)
                 val save = canvas.save()
                 canvas.translate((width - glyph.width) / 2f, (height - glyph.height) / 2f)
                 glyph.draw(canvas)
@@ -472,73 +774,13 @@ class ControlCenterPanelView(
         }
     }
 
-    private class QuickGlassTile(
-        context: Context,
-        iconKind: ControlIconKind,
-        label: String,
-        onClick: () -> Unit
-    ) : LinearLayout(context) {
-        private val d = resources.displayMetrics.density
-        private val surface = GlassSurfacePainter(d, 22f * d)
-        private val glyph = ControlGlyphView(context, iconKind, Color.WHITE)
-        private val titleView = TextView(context)
-        private val subView = TextView(context)
-        private var fillColor = 0x24FFFFFF
-
-        init {
-            orientation = VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setWillNotDraw(false)
-            isClickable = true
-            isFocusable = true
-            val pad = (11 * d).toInt()
-            setPadding(pad, (8 * d).toInt(), pad, (8 * d).toInt())
-            setOnClickListener { onClick() }
-
-            val iconSize = (22 * d).toInt()
-            addView(glyph, LayoutParams(iconSize, iconSize))
-
-            titleView.apply {
-                text = label
-                textSize = 11.5f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(Color.WHITE)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            }
-            addView(titleView, LayoutParams(-1, -2).apply { topMargin = (5 * d).toInt() })
-
-            subView.apply {
-                textSize = 10f
-                setTextColor(0xB3FFFFFF.toInt())
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            }
-            addView(subView, LayoutParams(-1, -2))
-        }
-
-        override fun setPressed(pressed: Boolean) {
-            super.setPressed(pressed)
-            alpha = if (pressed) 0.65f else 1f
-        }
-
-        fun update(active: Boolean, activeColor: Int, icon: ControlIconKind, label: String, subtitle: String) {
-            fillColor = if (active) activeColor else 0x24FFFFFF
-            glyph.setState(icon, Color.WHITE)
-            titleView.text = label
-            subView.text = subtitle
-            invalidate()
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            surface.draw(canvas, width, height, fillColor)
-        }
-    }
-
     private inner class MediaCardView(context: Context) : LinearLayout(context) {
         private val d = resources.displayMetrics.density
-        private val surface = GlassSurfacePainter(d, 26f * d)
+        private val surface = GlassSurfacePainter(d, 28f * d)
+        private val artBox = FrameLayout(context)
+        private val artSurface = GlassSurfacePainter(d, 14f * d)
         private val artView = ImageView(context)
+        private val notePlaceholder = ControlGlyphView(context, ControlIconKind.MUSIC_NOTE, 0xCCFFFFFF.toInt())
         private val titleView = TextView(context)
         private val artistView = TextView(context)
         private val prevBtn = ControlIconButton(context, ControlIconKind.PREV, "Previous") { callbacks.onPrev() }
@@ -549,20 +791,21 @@ class ControlCenterPanelView(
 
         private var hasNotifAccess = false
         private var glowColor = IslandMath.DEFAULT_GLOW_COLOR
-        private val glowColors = intArrayOf(withAlpha(glowColor, 95), withAlpha(glowColor, 0))
+        private val glowColors = intArrayOf(withAlpha(glowColor, 78), withAlpha(glowColor, 0))
         private val glowStops = floatArrayOf(0f, 1f)
-        private var glowShader = RadialGradient(0.5f, 0.35f, 0.8f, glowColors, glowStops, Shader.TileMode.CLAMP)
+        private var glowShader = RadialGradient(0.5f, 0.3f, 0.8f, glowColors, glowStops, Shader.TileMode.CLAMP)
         private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = glowShader }
-        private val rect = RectF()
 
         init {
+            isForceDarkAllowed = false
             orientation = VERTICAL
             setWillNotDraw(false)
-            val pad = (12 * d).toInt()
-            setPadding(pad, pad, pad, pad)
+            isClickable = true
+            val pad = (13 * d).toInt()
+            setPadding(pad, pad, pad, (10 * d).toInt())
 
             permissionPrompt.apply {
-                text = "Enable notification access for media controls"
+                text = "Enable notification access for media"
                 textSize = 12f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(0xE6FFFFFF.toInt())
@@ -572,41 +815,52 @@ class ControlCenterPanelView(
             addView(permissionPrompt, LayoutParams(-1, -1))
 
             mediaContent.orientation = VERTICAL
-            val topRow = LinearLayout(context).apply {
-                orientation = HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+            val topClickArea = LinearLayout(context).apply {
+                orientation = VERTICAL
                 setOnClickListener { callbacks.onMediaOpen() }
             }
-            val artSize = (40 * d).toInt()
-            artView.scaleType = ImageView.ScaleType.CENTER_CROP
-            artView.outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, 10f * d)
+            val artSize = (48 * d).toInt()
+            artBox.apply {
+                setWillNotDraw(false)
+                background = object : android.graphics.drawable.Drawable() {
+                    override fun draw(canvas: Canvas) {
+                        artSurface.draw(canvas, bounds.width(), bounds.height(), 0x33FFFFFF, drawSheen = false)
+                    }
+                    override fun setAlpha(alpha: Int) = Unit
+                    override fun setColorFilter(cf: android.graphics.ColorFilter?) = Unit
+                    @Deprecated("Deprecated in Java")
+                    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
                 }
+                artView.scaleType = ImageView.ScaleType.CENTER_CROP
+                artView.clipToOutline = true
+                artView.outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, 14f * d)
+                    }
+                }
+                addView(artView, FrameLayout.LayoutParams(-1, -1))
+                addView(notePlaceholder, FrameLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt(), Gravity.CENTER))
             }
-            artView.clipToOutline = true
-            topRow.addView(artView, LayoutParams(artSize, artSize))
+            topClickArea.addView(artBox, LayoutParams(artSize, artSize))
 
-            val textCol = LinearLayout(context).apply { orientation = VERTICAL }
             titleView.apply {
-                text = "No media"
-                textSize = 12.5f
+                text = "Not playing"
+                textSize = 13.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(Color.WHITE)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             }
             artistView.apply {
-                text = "Play music to control"
-                textSize = 11f
-                setTextColor(0xA6FFFFFF.toInt())
+                textSize = 11.5f
+                setTextColor(0xB3FFFFFF.toInt())
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
+                visibility = View.GONE
             }
-            textCol.addView(titleView, LayoutParams(-1, -2))
-            textCol.addView(artistView, LayoutParams(-1, -2).apply { topMargin = (2 * d).toInt() })
-            topRow.addView(textCol, LayoutParams(0, -2, 1f).apply { marginStart = (8 * d).toInt() })
-            mediaContent.addView(topRow, LayoutParams(-1, 0, 1f))
+            topClickArea.addView(titleView, LayoutParams(-1, -2).apply { topMargin = (10 * d).toInt() })
+            topClickArea.addView(artistView, LayoutParams(-1, -2).apply { topMargin = (2 * d).toInt() })
+            mediaContent.addView(topClickArea, LayoutParams(-1, 0, 1f))
 
             val controls = LinearLayout(context).apply {
                 orientation = HORIZONTAL
@@ -619,7 +873,7 @@ class ControlCenterPanelView(
                 marginEnd = (4 * d).toInt()
             })
             controls.addView(nextBtn, LayoutParams(btnSize, btnSize))
-            mediaContent.addView(controls, LayoutParams(-1, (48 * d).toInt()))
+            mediaContent.addView(controls, LayoutParams(-1, (42 * d).toInt()))
             addView(mediaContent, LayoutParams(-1, -1))
         }
 
@@ -632,18 +886,25 @@ class ControlCenterPanelView(
 
         fun bind(media: MediaState?, art: MediaArt?) {
             if (media == null) {
-                titleView.text = "No media"
-                artistView.text = "Open a player"
+                titleView.text = "Not playing"
+                artistView.visibility = View.GONE
                 artView.setImageBitmap(null)
+                notePlaceholder.visibility = View.VISIBLE
                 playBtn.setKind(ControlIconKind.PLAY, "Play")
-                setGlow(IslandMath.DEFAULT_GLOW_COLOR)
+                setGlow(0x00000000)
                 return
             }
             titleView.text = media.title
-            artistView.text = media.artist.ifBlank { "Playing" }
+            if (media.artist.isBlank()) {
+                artistView.visibility = View.GONE
+            } else {
+                artistView.text = media.artist
+                artistView.visibility = View.VISIBLE
+            }
             val bmp: Bitmap? = art?.bitmap
             // Never call recycle() on album art bitmaps.
             artView.setImageBitmap(bmp)
+            notePlaceholder.visibility = if (bmp == null) View.VISIBLE else View.GONE
             playBtn.setKind(
                 if (media.isPlaying) ControlIconKind.PAUSE else ControlIconKind.PLAY,
                 if (media.isPlaying) "Pause" else "Play"
@@ -654,24 +915,28 @@ class ControlCenterPanelView(
         private fun setGlow(color: Int) {
             if (color == glowColor) return
             glowColor = color
-            glowColors[0] = withAlpha(color, 95)
+            val alpha = if (color == 0) 0 else 78
+            glowColors[0] = withAlpha(color, alpha)
             glowColors[1] = withAlpha(color, 0)
+            if (width > 0 && height > 0) {
+                glowShader = RadialGradient(width * 0.25f, height * 0.22f, maxOf(width, height) * 0.85f, glowColors, glowStops, Shader.TileMode.CLAMP)
+                glowPaint.shader = glowShader
+            }
             invalidate()
         }
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
             super.onSizeChanged(w, h, oldw, oldh)
             if (w > 0 && h > 0) {
-                glowShader = RadialGradient(w * 0.25f, h * 0.25f, maxOf(w, h) * 0.9f, glowColors, glowStops, Shader.TileMode.CLAMP)
+                glowShader = RadialGradient(w * 0.25f, h * 0.22f, maxOf(w, h) * 0.85f, glowColors, glowStops, Shader.TileMode.CLAMP)
                 glowPaint.shader = glowShader
             }
         }
 
         override fun onDraw(canvas: Canvas) {
-            surface.draw(canvas, width, height, 0x24FFFFFF)
-            if (hasNotifAccess && width > 0 && height > 0) {
-                rect.set(0f, 0f, width.toFloat(), height.toFloat())
-                canvas.drawRoundRect(rect, 26f * d, 26f * d, glowPaint)
+            surface.draw(canvas, width, height, GlassSurfacePainter.GLASS_INACTIVE_FILL)
+            if (hasNotifAccess && glowColor != 0 && width > 0 && height > 0) {
+                canvas.drawPath(surface.getClipPath(width, height), glowPaint)
             }
         }
 
@@ -688,10 +953,11 @@ class ControlCenterPanelView(
         private val glyph = ControlGlyphView(context, kind, Color.WHITE)
 
         init {
+            isForceDarkAllowed = false
             isClickable = true
             isFocusable = true
             contentDescription = description
-            val s = (20 * resources.displayMetrics.density).toInt()
+            val s = (21 * resources.displayMetrics.density).toInt()
             addView(glyph, LayoutParams(s, s, Gravity.CENTER))
             setOnClickListener { onClick() }
         }

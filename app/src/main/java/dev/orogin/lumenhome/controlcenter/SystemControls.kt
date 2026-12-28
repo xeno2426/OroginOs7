@@ -33,7 +33,9 @@ data class ControlState(
     val brightnessMax: Int = ControlCenterMath.DEFAULT_BRIGHTNESS_MAX,
     val hasWriteSettings: Boolean = false,
     val hasDndAccess: Boolean = false,
-    val hasNotificationAccess: Boolean = false
+    val hasNotificationAccess: Boolean = false,
+    val batteryPercent: Int = 0,
+    val isCharging: Boolean = false
 )
 
 /** Public Android 10 system control backend (no root, no Shizuku, no hidden APIs). */
@@ -108,6 +110,7 @@ class SystemControls(context: Context) {
             .getOrDefault(NotificationManager.INTERRUPTION_FILTER_ALL)
         val dndOn = filter != NotificationManager.INTERRUPTION_FILTER_ALL &&
             filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        val (batteryPercent, isCharging) = readBattery()
         return ControlState(
             wifiOn = runCatching { wifiManager?.isWifiEnabled == true }.getOrDefault(false),
             locationOn = runCatching { locationManager?.isLocationEnabled == true }.getOrDefault(false),
@@ -126,9 +129,22 @@ class SystemControls(context: Context) {
             brightnessMax = brightnessMax,
             hasWriteSettings = hasWrite,
             hasDndAccess = hasDnd,
-            hasNotificationAccess = hasNotif
+            hasNotificationAccess = hasNotif,
+            batteryPercent = batteryPercent,
+            isCharging = isCharging
         )
     }
+
+    private fun readBattery(): Pair<Int, Boolean> = runCatching {
+        val intent = appContext.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?: return@runCatching 0 to false
+        val level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)
+        val status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == android.os.BatteryManager.BATTERY_STATUS_FULL
+        ControlCenterMath.batteryPercent(level, scale) to charging
+    }.getOrDefault(0 to false)
 
     /** Returns true if toggled directly via API 29 BluetoothAdapter; false means open Bluetooth settings. */
     @Suppress("DEPRECATION")
@@ -288,6 +304,15 @@ class SystemControls(context: Context) {
         fun notificationAccessIntents(pkg: String): Array<Intent> = arrayOf(
             Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
+        )
+
+        fun settingsIntents(): Array<Intent> = arrayOf(
+            Intent(Settings.ACTION_SETTINGS)
+        )
+
+        fun displayIntents(): Array<Intent> = arrayOf(
+            Intent(Settings.ACTION_DISPLAY_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
         )
     }
 }

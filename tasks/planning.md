@@ -130,7 +130,7 @@ Cannot all be programmatically read accurately on MIUI 12 without hidden APIs �
 | **Debug keystore** | Fixed `keystore/debug.keystore` committed in private repo | Required so sideloaded APK updates across Codespace sessions keep the same signature and preserve user layout/permissions. Never use for public store distribution. |
 | **User-facing branding** | Working name **Lumen Home**, package `dev.orogin.lumenhome`, original assets only | Zero Vivo/OriginOS icons, fonts, wallpapers, or trademarks. Name/package can be adjusted before Phase 0 code if preferred. |
 | **Phase 0 perf overlay** | In-activity `PerfOverlayView` (no overlay permission yet) | Keeps Phase 0 minimal and zero-permission; optional cross-app toggle can attach to `SYSTEM_ALERT_WINDOW` when Phase 4 introduces overlay permission. |
-## 5. Current Implementation (0.6.0-phase5) - overrides sections 1-4 where they differ
+## 5. Current Implementation (0.6.1-phase5) - overrides sections 1-4 where they differ
 
 Package `launcher/`:
 - HomeActivity: home, drawer, menus, widget menu, wallpaper/photo pickers (`pending_photo_id` saved with `commit()` due to `stateNotNeeded="true"`), legacy photo migration, recovery screen (disables/stops Island & Control Center on crash-loop), `onResume`/`onPause` syncState & `IslandBackdrop` foreground/blur updates
@@ -145,13 +145,13 @@ Package `launcher/`:
 - MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, Control Center toggle, overlay, background pop-up, notification access, `WRITE_SETTINGS`, DND access, and last 5 timestamped Island hide reasons
 
 Package `island/` (Phase 4 Steps 1, A, B — confirmed on Redmi 9i):
-- IslandMath, IslandBackdrop, IslandPrefs, MediaState, MediaArt, MediaTracker (shared with Control Center; never calls `recycle()`), IslandNotificationListener (media sessions only), IslandPillView (`6dp` Liquid Glass capsule, `SpringAnimation` morph, 120ms crossfade, `getLocationOnScreen()` blur crop on Home / `#CC0B0B0F` over other apps, art glow, `tnum` progress bar, prev/play-pause/next), IslandOverlayService (`IMPORTANCE_MIN` channel `4101`, `120x24dp` pull strip with 10m pause expiry)
+- IslandMath, IslandBackdrop, IslandPrefs, MediaState, MediaArt, MediaTracker (shared with Control Center; never calls `recycle()`), IslandNotificationListener (media sessions only), IslandPillView (`isForceDarkAllowed=false`, `6dp` Liquid Glass capsule, `SpringAnimation` morph, 120ms crossfade, `getLocationOnScreen()` blur crop on Home / `#CC0B0B0F` over other apps, art glow, `tnum` progress bar, prev/play-pause/next), IslandOverlayService (`IMPORTANCE_MIN` channel `4101`, `120x24dp` pull strip w/ `isForceDarkAllowed=false` and 10m pause expiry)
 
-Package `controlcenter/` (Phase 5 — no Shizuku, no root, no screen capture):
-- ControlCenterMath: trigger clearance (`72x24dp` top-right vs centered Island pill & pull strip), dynamic Xiaomi brightness range/visible floor, volume mapping, ringer cycle with/without DND access
+Package `controlcenter/` (Phase 5 Step A visual overhaul — no Shizuku, no root, no screen capture):
+- ControlCenterMath: trigger clearance, dynamic Xiaomi brightness range/visible floor, volume mapping, ringer cycle with/without DND access, `batteryPercent`, `superellipseCornerK`
 - ControlCenterPrefs: independent `lumen_control_center` enabled flag (`commit()`) and safe probes (`canDrawOverlays`, `canWrite`, `isNotificationPolicyAccessGranted`, `hasNotificationAccess`)
-- SystemControls: public Android 10 APIs (`BluetoothAdapter.enable/disable`, `AudioManager` volume/ringer, `NotificationManager` DND, `CameraManager` torch + `TorchCallback`, `Settings.System` rotate/brightness using `config_screenBrightnessSettingMaximum`, `WifiManager.isWifiEnabled`, `LocationManager.isLocationEnabled`), plus `Settings.Panel` / Settings shortcuts
-- ControlGlass, ControlCenterPanelView: cached blurred wallpaper dark-tinted backdrop (no screen capture), two-column Liquid Glass tiles, original Canvas icons, connectivity cluster (Wi-Fi/Data/Hotspot/Airplane), media card reusing `MediaTracker` (active only while panel is open), tall Brightness & Volume sliders, `SpringAnimation` open/close, Back/swipe-up/tap-outside dismiss
+- SystemControls: public Android 10 APIs + sticky battery reading + Settings & Display shortcuts
+- ControlGlass, ControlCenterPanelView: `android:forceDarkAllowed="false"` + `isForceDarkAllowed=false` on every overlay view, lighter ~35% veil over cached blurred wallpaper (`dimAmount=0.08f`), continuous superellipse ~18% glass tiles with crisp `1dp` rim, white active state w/ dark icons, header (date/battery/settings), Wi-Fi/Data/Hotspot cluster + Airplane/Bluetooth pills, Ringer/DND pair + 2x2 media card beside tall Volume (left) & Brightness (right) sliders, 4 labelled square toggles (`Auto-rotate`, `Torch`, `Location`, `Display`), `ScrollView(fillViewport=true)` w/ swipe-up close when `!canScrollVertically(1)`
 - ControlCenterService: independent `IMPORTANCE_MIN` foreground service (`4102`), portrait-only `72x24dp` top-right trigger strip, closes before launching shortcuts, Toast hint + 900ms Home foreground check for MIUI background pop-up blocking
 
 Decisions:

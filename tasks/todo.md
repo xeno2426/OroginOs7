@@ -1,7 +1,7 @@
 # Roadmap & Checklist - Lumen Home
 
-## Status (2026-12-27): 0.6.0-phase5, versionCode 19
-Phases 0–4 confirmed on Redmi 9i (dock rim & 6dp gap pending). Phase 5 Control Center (`0.6.0-phase5`) adds the independent top-right trigger strip, Liquid Glass tiles, dynamic Xiaomi brightness & volume sliders, and MediaTracker-backed media card; awaiting Redmi 9i test.
+## Status (2026-12-28): 0.6.1-phase5, versionCode 20
+Phases 0–4 confirmed on Redmi 9i. Control Center visual overhaul Step A (`0.6.1-phase5`) matches OriginOS 7 layout/glass with Force Dark disabled across theme and overlays, lighter backdrop, superellipse ~18% glass, white active state w/ dark icons, header (date/battery/settings), Volume left / Brightness right, 4 square toggles (`Display` 4th), and ScrollView-safe swipe-up close. Step B (liquid motion + folders/drawer glow) waits for Step A confirmation.
 Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 
 ### Done and seen working on device
@@ -238,5 +238,9 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 - [x] Confirmed on Redmi 9i: Island Steps A and B working
 
 ## 0.6.0-phase5 (Control Center)
-- [ ] CI green (`v0.6.0-phase5`)
-- [ ] Awaiting Redmi 9i confirmation: independent toggle works with Island off, top-right `72x24dp` strip clears Island pill & pull strip and hides in landscape, cached blurred wallpaper backdrop (no screen capture), Liquid Glass tiles/sliders/media card, direct toggles (Bluetooth, Ringer with/without DND, DND, Torch, Auto-rotate, Volume, Brightness scaled to device max with safe minimum floor), **every shortcut tested from inside another app** (Wi-Fi, Data, Hotspot, Airplane, Location, Volume panel, plus permission prompts when denied), swipe up / Back / tap outside closes, crash-loop guard turns both off, MIUI setup shows all permission rows
+- [x] CI green (`v0.6.0-phase5`)
+- [ ] Tested on Redmi 9i: looked too dark and far from OriginOS reference (dark slider fills/circles likely MIUI Force Dark; addressed in `0.6.1-phase5`)
+
+## 0.6.1-phase5 (Control Center Step A — Visuals & Layout)
+- [ ] CI green (`v0.6.1-phase5`)
+- [ ] Awaiting Redmi 9i confirmation: Force Dark fix (white active tiles, bright white slider fills w/ dark icons, visible Data/Hotspot circles, Island unaffected), lighter blurred wallpaper backdrop, ~18% glass tiles with crisp 1dp rim & superellipse corners, header (date, battery %, charging tint, Settings button), Wi-Fi/Data/Hotspot cluster + Airplane/Bluetooth pills, Ringer/DND pair + 2x2 media card beside Volume (left) & Brightness (right) sliders, 4 square toggles (`Auto-rotate`, `Torch`, `Location`, `Display`), swipe-up closes panel with ScrollView in place (and sliders don't trigger close), every shortcut tested from inside another app, dynamic brightness range + visible floor

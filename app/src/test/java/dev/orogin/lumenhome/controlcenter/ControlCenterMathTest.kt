@@ -64,4 +64,16 @@ class ControlCenterMathTest {
         assertEquals(ControlCenterMath.RINGER_NORMAL, ControlCenterMath.nextRingerMode(ControlCenterMath.RINGER_VIBRATE, hasDndAccess = false))
         assertEquals(ControlCenterMath.RINGER_NORMAL, ControlCenterMath.nextRingerMode(ControlCenterMath.RINGER_SILENT, hasDndAccess = false))
     }
+
+    @Test
+    fun batteryPercentAndSuperellipseSpanClampSafely() {
+        assertEquals(0, ControlCenterMath.batteryPercent(-1, 100))
+        assertEquals(0, ControlCenterMath.batteryPercent(50, 0))
+        assertEquals(50, ControlCenterMath.batteryPercent(50, 100))
+        assertEquals(100, ControlCenterMath.batteryPercent(120, 100))
+
+        assertEquals(0f, ControlCenterMath.superellipseCornerK(28f, 0f, 100f), 0.001f)
+        assertEquals(34.72f, ControlCenterMath.superellipseCornerK(28f, 160f, 160f), 0.01f)
+        assertEquals(34f, ControlCenterMath.superellipseCornerK(28f, 160f, 68f), 0.01f)
+    }
 }
