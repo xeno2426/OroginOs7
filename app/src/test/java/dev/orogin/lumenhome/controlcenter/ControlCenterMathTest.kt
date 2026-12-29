@@ -76,4 +76,55 @@ class ControlCenterMathTest {
         assertEquals(34.72f, ControlCenterMath.superellipseCornerK(28f, 160f, 160f), 0.01f)
         assertEquals(34f, ControlCenterMath.superellipseCornerK(28f, 160f, 68f), 0.01f)
     }
+
+    @Test
+    fun accessibilityStripWidthIsTopRightThirtyFivePercent() {
+        assertEquals(252, ControlCenterMath.accessibilityStripWidthPx(720))
+        assertEquals(378, ControlCenterMath.accessibilityStripWidthPx(1080))
+        assertEquals(1, ControlCenterMath.accessibilityStripWidthPx(0))
+    }
+
+    @Test
+    fun resolveMobileDataPrefersTelephonyAndRespectsAirplaneMode() {
+        assertFalse(
+            ControlCenterMath.resolveMobileDataEnabled(
+                airplaneOn = true,
+                telephonyEnabled = true,
+                globalSetting = true,
+                hasCellularNetwork = true
+            )
+        )
+        assertTrue(
+            ControlCenterMath.resolveMobileDataEnabled(
+                airplaneOn = false,
+                telephonyEnabled = true,
+                globalSetting = false,
+                hasCellularNetwork = false
+            )
+        )
+        assertFalse(
+            ControlCenterMath.resolveMobileDataEnabled(
+                airplaneOn = false,
+                telephonyEnabled = false,
+                globalSetting = true,
+                hasCellularNetwork = true
+            )
+        )
+        assertTrue(
+            ControlCenterMath.resolveMobileDataEnabled(
+                airplaneOn = false,
+                telephonyEnabled = null,
+                globalSetting = true,
+                hasCellularNetwork = false
+            )
+        )
+        assertTrue(
+            ControlCenterMath.resolveMobileDataEnabled(
+                airplaneOn = false,
+                telephonyEnabled = null,
+                globalSetting = null,
+                hasCellularNetwork = true
+            )
+        )
+    }
 }

@@ -12,9 +12,9 @@ android {
     defaultConfig {
         applicationId = "dev.orogin.lumenhome"
         minSdk = 29
-        targetSdk = 29
-        versionCode = 20
-        versionName = "0.6.1-phase5"
+        targetSdk = 28
+        versionCode = 21
+        versionName = "0.6.2-phase5"
     }
 
     signingConfigs {

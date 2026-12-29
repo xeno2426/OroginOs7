@@ -73,7 +73,7 @@ class ControlCenterPanelView(
 
     private val d = resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
-    private val closeSwipeThreshold = 36f * d
+    private val closeSwipeThreshold = 24f * d
 
     private val backdrop = BackdropBlurView(context)
     private val scrollView = ScrollView(context)
@@ -229,8 +229,8 @@ class ControlCenterPanelView(
 
         contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (16 * d).toInt(), 0.35f))
 
-        // Row 2: Ringer/DND pair + 2x2 Media card (left) beside tall Volume & Brightness sliders (right).
-        val row2H = (260 * d).toInt()
+        // Row 2: Ringer/DND pair + compact 2x2 Media card (left) beside shorter Volume & Brightness sliders (right).
+        val row2H = (196 * d).toInt()
         val row2 = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
 
         val leftStack = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -238,14 +238,14 @@ class ControlCenterPanelView(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             val padH = (8 * d).toInt()
-            setPadding(padH, (6 * d).toInt(), padH, (6 * d).toInt())
+            setPadding(padH, (4 * d).toInt(), padH, (4 * d).toInt())
             isClickable = true
             addView(ringerCircleBtn, LinearLayout.LayoutParams(0, -1, 1f))
-            addView(View(context).apply { setBackgroundColor(0x2EFFFFFF) }, LinearLayout.LayoutParams(maxOf(1, (1 * d).toInt()), (26 * d).toInt()))
+            addView(View(context).apply { setBackgroundColor(0x2EFFFFFF) }, LinearLayout.LayoutParams(maxOf(1, (1 * d).toInt()), (24 * d).toInt()))
             addView(dndCircleBtn, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        leftStack.addView(pairPill, LinearLayout.LayoutParams(-1, (68 * d).toInt()))
-        leftStack.addView(mediaCard, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = (14 * d).toInt() })
+        leftStack.addView(pairPill, LinearLayout.LayoutParams(-1, (60 * d).toInt()))
+        leftStack.addView(mediaCard, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = (12 * d).toInt() })
         row2.addView(leftStack, LinearLayout.LayoutParams(0, row2H, 1f).apply { marginEnd = colGap / 2 })
 
         val slidersRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
@@ -306,10 +306,10 @@ class ControlCenterPanelView(
         batteryGlyph.setState(state.batteryPercent, state.isCharging)
 
         wifiRowBtn.setActive(state.wifiOn)
-        dataCircleBtn.setActive(false, ControlIconKind.DATA)
+        dataCircleBtn.setActive(state.mobileDataOn, ControlIconKind.DATA)
         hotspotCircleBtn.setActive(false, ControlIconKind.HOTSPOT)
 
-        airplanePill.update(active = false, icon = ControlIconKind.AIRPLANE, label = "Airplane\nmode")
+        airplanePill.update(active = state.airplaneOn, icon = ControlIconKind.AIRPLANE, label = "Airplane\nmode")
         btPill.update(active = state.bluetoothOn, icon = ControlIconKind.BLUETOOTH, label = "Bluetooth")
 
         val ringerIcon = when (state.ringerMode) {
@@ -371,6 +371,15 @@ class ControlCenterPanelView(
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            downX = ev.rawX
+            downY = ev.rawY
+            closingBySwipe = false
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
@@ -801,12 +810,12 @@ class ControlCenterPanelView(
             orientation = VERTICAL
             setWillNotDraw(false)
             isClickable = true
-            val pad = (13 * d).toInt()
-            setPadding(pad, pad, pad, (10 * d).toInt())
+            val pad = (11 * d).toInt()
+            setPadding(pad, pad, pad, (8 * d).toInt())
 
             permissionPrompt.apply {
                 text = "Enable notification access for media"
-                textSize = 12f
+                textSize = 11.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(0xE6FFFFFF.toInt())
                 gravity = Gravity.CENTER
@@ -816,10 +825,11 @@ class ControlCenterPanelView(
 
             mediaContent.orientation = VERTICAL
             val topClickArea = LinearLayout(context).apply {
-                orientation = VERTICAL
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
                 setOnClickListener { callbacks.onMediaOpen() }
             }
-            val artSize = (48 * d).toInt()
+            val artSize = (40 * d).toInt()
             artBox.apply {
                 setWillNotDraw(false)
                 background = object : android.graphics.drawable.Drawable() {
@@ -835,45 +845,50 @@ class ControlCenterPanelView(
                 artView.clipToOutline = true
                 artView.outlineProvider = object : android.view.ViewOutlineProvider() {
                     override fun getOutline(view: View, outline: android.graphics.Outline) {
-                        outline.setRoundRect(0, 0, view.width, view.height, 14f * d)
+                        outline.setRoundRect(0, 0, view.width, view.height, 12f * d)
                     }
                 }
                 addView(artView, FrameLayout.LayoutParams(-1, -1))
-                addView(notePlaceholder, FrameLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt(), Gravity.CENTER))
+                addView(notePlaceholder, FrameLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt(), Gravity.CENTER))
             }
             topClickArea.addView(artBox, LayoutParams(artSize, artSize))
 
+            val textCol = LinearLayout(context).apply {
+                orientation = VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
             titleView.apply {
                 text = "Not playing"
-                textSize = 13.5f
+                textSize = 12.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(Color.WHITE)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             }
             artistView.apply {
-                textSize = 11.5f
+                textSize = 11f
                 setTextColor(0xB3FFFFFF.toInt())
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 visibility = View.GONE
             }
-            topClickArea.addView(titleView, LayoutParams(-1, -2).apply { topMargin = (10 * d).toInt() })
-            topClickArea.addView(artistView, LayoutParams(-1, -2).apply { topMargin = (2 * d).toInt() })
+            textCol.addView(titleView, LayoutParams(-1, -2))
+            textCol.addView(artistView, LayoutParams(-1, -2).apply { topMargin = (2 * d).toInt() })
+            topClickArea.addView(textCol, LayoutParams(0, -2, 1f).apply { marginStart = (8 * d).toInt() })
             mediaContent.addView(topClickArea, LayoutParams(-1, 0, 1f))
 
             val controls = LinearLayout(context).apply {
                 orientation = HORIZONTAL
                 gravity = Gravity.CENTER
             }
-            val btnSize = (40 * d).toInt()
+            val btnSize = (38 * d).toInt()
             controls.addView(prevBtn, LayoutParams(btnSize, btnSize))
             controls.addView(playBtn, LayoutParams(btnSize, btnSize).apply {
                 marginStart = (4 * d).toInt()
                 marginEnd = (4 * d).toInt()
             })
             controls.addView(nextBtn, LayoutParams(btnSize, btnSize))
-            mediaContent.addView(controls, LayoutParams(-1, (42 * d).toInt()))
+            mediaContent.addView(controls, LayoutParams(-1, (38 * d).toInt()))
             addView(mediaContent, LayoutParams(-1, -1))
         }
 

@@ -8,29 +8,30 @@ The code is the truth: verify before assuming.
 OriginOS 7-inspired Android launcher, package dev.orogin.lumenhome.
 Kotlin, Android Views and Canvas. No Compose, WebView, AppWidgetHost or RenderScript.
 Target: Redmi 9i, Android 10, MIUI 12, 32-bit armeabi-v7a, 720x1600, not rooted.
-minSdk 29, targetSdk 29. Original assets and names only.
+minSdk 29, targetSdk 28. Original assets and names only.
 
-## State: 0.6.1-phase5 (versionCode 20)
+## State: 0.6.2-phase5 (versionCode 21)
 Seen working on device: home, drawer, search, swipe up, crash recovery, grid, dock,
 folders, drag from drawer, wallpaper, glass, reboot persistence,
 clock/battery/weather cards, widget resize outline and drag-after-long-press (0.4.2),
 drawer Apps/Widgets tabs and widget gallery drag-and-drop (0.4.3),
 Task 3 look and two independent photo cards (0.4.4),
 raw xxhdpi squircle icon filling across drawer/home/dock/folders (0.4.5),
-Island Steps A & B: pill stability, pull strip, landscape hide, Liquid Glass capsule, expanded card with art/progress/controls/glow (0.5.1–0.5.2).
-Not verified on device: stronger dock rim on dark wallpapers (0.4.5), 6dp icon-to-label gap polish (0.5.0), Control Center visual overhaul Step A + Force Dark opt-out across all overlays (0.6.1).
+Island Steps A & B: pill stability, pull strip, landscape hide, Liquid Glass capsule, expanded card with art/progress/controls/glow (0.5.1–0.5.2),
+Control Center Step A visuals & layout (0.6.1).
+Not verified on device: 0.6.2 fixes (direct Wi-Fi via targetSdk 28 + CHANGE_WIFI_STATE, direct BT w/ BUSY guard + live receiver, live dual-SIM Mobile Data via TelephonyManager.isDataEnabled + ACCESS_NETWORK_STATE, shorter 196dp sliders / 124dp media card, swipe-up from Airplane/BT tiles, optional Accessibility top-right 35% status bar strip).
 
 ## Code map (app/src/main/java/dev/orogin/lumenhome)
-- launcher/HomeActivity: home, drawer, menus, image pickers (`pending_photo_id` in prefs), legacy photo migration, recovery screen (disables Island & Control Center on crash-loop), `onResume`/`onPause` syncState & `IslandBackdrop` foreground/blur updates
+- launcher/HomeActivity: home, drawer, menus, image pickers (`pending_photo_id` in prefs), legacy photo migration, recovery screen (disables Island & Control Center and removes Accessibility strip on crash-loop), `onResume`/`onPause` syncState & `IslandBackdrop` foreground/blur updates
 - launcher/Board.kt: Grid, HomeBoard (drag/drop, swipe, card long-press resize / move-past-slop drag, squircle folder thumbnail)
 - launcher/Resize.kt: ResizeFrame
 - launcher/HomeBoard.kt: appItem (label shadow, 6dp gap), FolderView
 - launcher/Cards.kt, Widgets.kt: restyled cards, per-card photo file helper, Open-Meteo weather
 - launcher/DrawerView, AppList.kt, AppLoader.kt: drawer Apps/Widgets tabs, search, live card gallery, adapter (6dp gap), raw xxhdpi squircle icon loader & `_sq2` cache
 - launcher/SlotLayout.kt: layout model; launcher/Glass.kt: wallpaper, cached box blur, 3-stop rim & inner sheen GlassDrawable
-- launcher/MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, Control Center toggle, overlay, background pop-up, notification access, WRITE_SETTINGS, DND access, and last 5 Island hide reasons
+- launcher/MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, Control Center toggle, optional Accessibility override row, overlay, background pop-up, notification access, WRITE_SETTINGS, DND access, and last 5 Island hide reasons
 - island/: IslandMath, IslandPrefs, IslandBackdrop, MediaState, MediaArt, MediaTracker (shared with Control Center), IslandNotificationListener (media sessions only), IslandPillView (`isForceDarkAllowed=false`), IslandOverlayService (`pullHandleView` `isForceDarkAllowed=false`)
-- controlcenter/: ControlCenterMath, ControlCenterPrefs, SystemControls (public API 29, dynamic Xiaomi brightness max, sticky battery, Settings/Display shortcuts), ControlGlass (superellipse paths, ~18% glass, crisp 1dp rim, lighter veil, Force Dark opt-out), ControlCenterPanelView (OriginOS layout, header, Volume left / Brightness right, 4 square toggles, ScrollView-safe swipe-up close), ControlCenterService
+- controlcenter/: ControlCenterMath, ControlCenterPrefs, SystemControls (`targetSdk 28` direct Wi-Fi + BT `ToggleResult` + dual-SIM `TelephonyManager.isDataEnabled` + live radio/network/data callbacks while open), ControlGlass, ControlCenterPanelView (196dp sliders, 124dp media card, `dispatchTouchEvent` swipe start, 24dp close threshold), ControlCenterService (keeps 72x24dp strip active too), ControlCenterAccessibilityService (optional `TYPE_ACCESSIBILITY_OVERLAY` top-right 35% status bar strip, zero events, `canRetrieveWindowContent=false`)
 
 ## Data (do not break existing saves)
 SharedPreferences lumen_layout, key "slots", one "slot value" per line.

@@ -1,23 +1,38 @@
 package dev.orogin.lumenhome.controlcenter
 
+import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Resources
+import android.database.ContentObserver
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.location.LocationManager
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
+
+enum class ToggleResult { OK, BUSY, FAILED }
 
 data class ControlState(
     val wifiOn: Boolean = false,
+    val mobileDataOn: Boolean = false,
+    val airplaneOn: Boolean = false,
     val locationOn: Boolean = false,
     val bluetoothOn: Boolean = false,
     val bluetoothAvailable: Boolean = false,
@@ -46,12 +61,19 @@ class SystemControls(context: Context) {
     private val notificationManager = runCatching { appContext.getSystemService(NotificationManager::class.java) }.getOrNull()
     private val cameraManager = runCatching { appContext.getSystemService(CameraManager::class.java) }.getOrNull()
     private val wifiManager = runCatching { appContext.getSystemService(WifiManager::class.java) }.getOrNull()
+    private val connectivityManager = runCatching { appContext.getSystemService(ConnectivityManager::class.java) }.getOrNull()
+    private val telephonyManager = runCatching { appContext.getSystemService(TelephonyManager::class.java) }.getOrNull()
     private val locationManager = runCatching { appContext.getSystemService(LocationManager::class.java) }.getOrNull()
 
     private val torchCameraId: String? = findTorchCameraId()
     private var torchOn = false
     private var torchCallbackRegistered = false
     private var onTorchChanged: ((Boolean) -> Unit)? = null
+
+    private var radioListener: (() -> Unit)? = null
+    private var radioReceiverRegistered = false
+    private var networkCallbackRegistered = false
+    private var dataObserverRegistered = false
 
     val brightnessMax: Int = readBrightnessConfig("config_screenBrightnessSettingMaximum")
         .let { ControlCenterMath.resolveBrightnessMax(it) }
@@ -76,6 +98,32 @@ class SystemControls(context: Context) {
         }
     }
 
+    private val radioReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            radioListener?.invoke()
+        }
+    }
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            handler.post { radioListener?.invoke() }
+        }
+
+        override fun onLost(network: Network) {
+            handler.post { radioListener?.invoke() }
+        }
+
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            handler.post { radioListener?.invoke() }
+        }
+    }
+
+    private val mobileDataObserver = object : ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean) {
+            radioListener?.invoke()
+        }
+    }
+
     fun startTorchUpdates(listener: (Boolean) -> Unit) {
         onTorchChanged = listener
         if (torchCallbackRegistered || torchCameraId == null) return
@@ -90,6 +138,60 @@ class SystemControls(context: Context) {
         if (!torchCallbackRegistered) return
         runCatching { cameraManager?.unregisterTorchCallback(torchCallback) }
         torchCallbackRegistered = false
+    }
+
+    fun startRadioUpdates(listener: () -> Unit) {
+        radioListener = listener
+        if (!radioReceiverRegistered) {
+            val filter = IntentFilter().apply {
+                addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+                addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
+                addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
+            }
+            radioReceiverRegistered = runCatching {
+                appContext.registerReceiver(radioReceiver, filter)
+                true
+            }.getOrDefault(false)
+        }
+        if (!networkCallbackRegistered) {
+            val req = NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .build()
+            networkCallbackRegistered = runCatching {
+                connectivityManager?.registerNetworkCallback(req, networkCallback)
+                true
+            }.getOrDefault(false)
+        }
+        if (!dataObserverRegistered) {
+            dataObserverRegistered = runCatching {
+                val cr = appContext.contentResolver
+                val subId = SubscriptionManager.getDefaultDataSubscriptionId()
+                val baseUri = Settings.Global.getUriFor("mobile_data")
+                if (baseUri != null) cr.registerContentObserver(baseUri, false, mobileDataObserver)
+                if (subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                    val subUri = Settings.Global.getUriFor("mobile_data$subId")
+                    if (subUri != null) cr.registerContentObserver(subUri, false, mobileDataObserver)
+                }
+                true
+            }.getOrDefault(false)
+        }
+    }
+
+    fun stopRadioUpdates() {
+        radioListener = null
+        if (radioReceiverRegistered) {
+            runCatching { appContext.unregisterReceiver(radioReceiver) }
+            radioReceiverRegistered = false
+        }
+        if (networkCallbackRegistered) {
+            runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
+            networkCallbackRegistered = false
+        }
+        if (dataObserverRegistered) {
+            runCatching { appContext.contentResolver.unregisterContentObserver(mobileDataObserver) }
+            dataObserverRegistered = false
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -110,11 +212,16 @@ class SystemControls(context: Context) {
             .getOrDefault(NotificationManager.INTERRUPTION_FILTER_ALL)
         val dndOn = filter != NotificationManager.INTERRUPTION_FILTER_ALL &&
             filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        val airplaneOn = readAirplaneOn()
         val (batteryPercent, isCharging) = readBattery()
+        val btState = runCatching { btAdapter?.state ?: BluetoothAdapter.STATE_OFF }.getOrDefault(BluetoothAdapter.STATE_OFF)
+        val btOn = btState == BluetoothAdapter.STATE_ON || btState == BluetoothAdapter.STATE_TURNING_ON
         return ControlState(
-            wifiOn = runCatching { wifiManager?.isWifiEnabled == true }.getOrDefault(false),
+            wifiOn = readWifiOn(),
+            mobileDataOn = readMobileData(airplaneOn),
+            airplaneOn = airplaneOn,
             locationOn = runCatching { locationManager?.isLocationEnabled == true }.getOrDefault(false),
-            bluetoothOn = runCatching { btAdapter?.isEnabled == true }.getOrDefault(false),
+            bluetoothOn = btOn,
             bluetoothAvailable = btAdapter != null,
             ringerMode = runCatching { audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL }
                 .getOrDefault(AudioManager.RINGER_MODE_NORMAL),
@@ -135,25 +242,98 @@ class SystemControls(context: Context) {
         )
     }
 
+    private fun readWifiOn(): Boolean = runCatching {
+        val wm = wifiManager ?: return@runCatching false
+        when (wm.wifiState) {
+            WifiManager.WIFI_STATE_ENABLED, WifiManager.WIFI_STATE_ENABLING -> true
+            WifiManager.WIFI_STATE_DISABLED, WifiManager.WIFI_STATE_DISABLING -> false
+            else -> wm.isWifiEnabled
+        }
+    }.getOrDefault(false)
+
+    private fun readAirplaneOn(): Boolean = runCatching {
+        Settings.Global.getInt(appContext.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
+    }.getOrDefault(false)
+
+    @Suppress("DEPRECATION")
+    private fun readMobileData(airplaneOn: Boolean): Boolean {
+        val telephonyEnabled: Boolean? = runCatching {
+            val tm = telephonyManager ?: return@runCatching null
+            val subId = SubscriptionManager.getDefaultDataSubscriptionId()
+            val subTm = if (subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                tm.createForSubscriptionId(subId)
+            } else {
+                tm
+            }
+            try {
+                subTm.isDataEnabled
+            } catch (_: SecurityException) {
+                null
+            }
+        }.getOrNull()
+
+        val globalSetting: Boolean? = runCatching {
+            val cr = appContext.contentResolver
+            val subId = SubscriptionManager.getDefaultDataSubscriptionId()
+            val subVal = if (subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                Settings.Global.getInt(cr, "mobile_data$subId", -1)
+            } else {
+                -1
+            }
+            val value = if (subVal != -1) subVal else Settings.Global.getInt(cr, "mobile_data", -1)
+            when (value) {
+                1 -> true
+                0 -> false
+                else -> null
+            }
+        }.getOrNull()
+
+        val hasCellular: Boolean = runCatching {
+            val cm = connectivityManager ?: return@runCatching false
+            cm.allNetworks.any { net ->
+                cm.getNetworkCapabilities(net)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+            }
+        }.getOrDefault(false)
+
+        return ControlCenterMath.resolveMobileDataEnabled(
+            airplaneOn = airplaneOn,
+            telephonyEnabled = telephonyEnabled,
+            globalSetting = globalSetting,
+            hasCellularNetwork = hasCellular
+        )
+    }
+
     private fun readBattery(): Pair<Int, Boolean> = runCatching {
-        val intent = appContext.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val intent = appContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             ?: return@runCatching 0 to false
-        val level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
-        val scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)
-        val status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
-        val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
-            status == android.os.BatteryManager.BATTERY_STATUS_FULL
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
         ControlCenterMath.batteryPercent(level, scale) to charging
     }.getOrDefault(0 to false)
 
-    /** Returns true if toggled directly via API 29 BluetoothAdapter; false means open Bluetooth settings. */
+    /** Direct Wi-Fi toggle (requires targetSdk 28 + CHANGE_WIFI_STATE). Returns false if refused. */
     @Suppress("DEPRECATION")
-    @android.annotation.SuppressLint("MissingPermission") // BLUETOOTH_CONNECT is API 31+; manifest declares BLUETOOTH/BLUETOOTH_ADMIN for targetSdk 29.
-    fun toggleBluetooth(): Boolean {
-        val adapter = runCatching { BluetoothAdapter.getDefaultAdapter() }.getOrNull() ?: return false
+    fun toggleWifi(): Boolean {
+        val wm = wifiManager ?: return false
+        val next = !readWifiOn()
+        return runCatching { wm.setWifiEnabled(next) }.getOrDefault(false)
+    }
+
+    /** Direct Bluetooth toggle on API 29 / targetSdk 28. Returns BUSY when mid-transition. */
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission") // BLUETOOTH_CONNECT is API 31+; manifest declares BLUETOOTH/BLUETOOTH_ADMIN.
+    fun toggleBluetooth(): ToggleResult {
+        val adapter = runCatching { BluetoothAdapter.getDefaultAdapter() }.getOrNull() ?: return ToggleResult.FAILED
         return runCatching {
-            if (adapter.isEnabled) adapter.disable() else adapter.enable()
-        }.getOrDefault(false)
+            when (adapter.state) {
+                BluetoothAdapter.STATE_TURNING_ON, BluetoothAdapter.STATE_TURNING_OFF -> ToggleResult.BUSY
+                BluetoothAdapter.STATE_ON -> if (adapter.disable()) ToggleResult.OK else ToggleResult.FAILED
+                else -> if (adapter.enable()) ToggleResult.OK else ToggleResult.FAILED
+            }
+        }.getOrDefault(ToggleResult.FAILED)
     }
 
     /** Cycles Normal -> Vibrate -> Silent when DND access is granted; Normal <-> Vibrate otherwise. */
@@ -303,6 +483,11 @@ class SystemControls(context: Context) {
 
         fun notificationAccessIntents(pkg: String): Array<Intent> = arrayOf(
             Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
+        )
+
+        fun accessibilitySettingsIntents(pkg: String): Array<Intent> = arrayOf(
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
         )
 

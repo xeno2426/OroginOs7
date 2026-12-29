@@ -1,7 +1,7 @@
 # Roadmap & Checklist - Lumen Home
 
-## Status (2026-12-28): 0.6.1-phase5, versionCode 20
-Phases 0–4 confirmed on Redmi 9i. Control Center visual overhaul Step A (`0.6.1-phase5`) matches OriginOS 7 layout/glass with Force Dark disabled across theme and overlays, lighter backdrop, superellipse ~18% glass, white active state w/ dark icons, header (date/battery/settings), Volume left / Brightness right, 4 square toggles (`Display` 4th), and ScrollView-safe swipe-up close. Step B (liquid motion + folders/drawer glow) waits for Step A confirmation.
+## Status (2026-12-28): 0.6.2-phase5, versionCode 21
+Control Center visual overhaul Step A (`0.6.1-phase5`) confirmed good on Redmi 9i. `0.6.2-phase5` fixes direct BT toggle + Airplane/BT swipe-up, live dual-SIM Mobile Data (`ACCESS_NETWORK_STATE` + `TelephonyManager.isDataEnabled`), direct Wi-Fi (`targetSdk 28` + `CHANGE_WIFI_STATE`), shorter sliders/media card, and optional `TYPE_ACCESSIBILITY_OVERLAY` status-bar strip (keeping below-status-bar strip active). Step B waits for confirmation.
 Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 
 ### Done and seen working on device
@@ -242,5 +242,9 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 - [ ] Tested on Redmi 9i: looked too dark and far from OriginOS reference (dark slider fills/circles likely MIUI Force Dark; addressed in `0.6.1-phase5`)
 
 ## 0.6.1-phase5 (Control Center Step A — Visuals & Layout)
-- [ ] CI green (`v0.6.1-phase5`)
-- [ ] Awaiting Redmi 9i confirmation: Force Dark fix (white active tiles, bright white slider fills w/ dark icons, visible Data/Hotspot circles, Island unaffected), lighter blurred wallpaper backdrop, ~18% glass tiles with crisp 1dp rim & superellipse corners, header (date, battery %, charging tint, Settings button), Wi-Fi/Data/Hotspot cluster + Airplane/Bluetooth pills, Ringer/DND pair + 2x2 media card beside Volume (left) & Brightness (right) sliders, 4 square toggles (`Auto-rotate`, `Torch`, `Location`, `Display`), swipe-up closes panel with ScrollView in place (and sliders don't trigger close), every shortcut tested from inside another app, dynamic brightness range + visible floor
+- [x] CI green (`v0.6.1-phase5`)
+- [x] Confirmed good on Redmi 9i
+
+## 0.6.2-phase5 (Control Center Fixes + Optional Accessibility Strip)
+- [ ] CI green (`v0.6.2-phase5`)
+- [ ] Awaiting Redmi 9i confirmation: Bluetooth direct toggle (and no Settings jump mid-transition), swipe-up starting on Airplane and Bluetooth tiles closes panel, live dual-SIM Mobile Data state (on/off with Wi-Fi on and off, and off in Airplane mode), live Wi-Fi & Airplane state, direct Wi-Fi toggle (`targetSdk 28` + `CHANGE_WIFI_STATE`, fallback if refused), noticeably shorter Volume/Brightness sliders (`196dp`) and Media card (`124dp`), optional Accessibility override strip over top-right 35% of status bar opens Lumen Control Center instead of MIUI's (and existing `72x24dp` strip stays active too), removed in landscape/screen off/recovery/disabled, Step B NOT started yet

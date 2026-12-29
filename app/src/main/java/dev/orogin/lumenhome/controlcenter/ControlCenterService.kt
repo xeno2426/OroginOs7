@@ -102,12 +102,18 @@ class ControlCenterService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!ControlCenterPrefs.isEnabled(this) || !ControlCenterPrefs.hasOverlayPermission(this)) {
+            ControlCenterAccessibilityService.syncStrip()
             closePanel(immediate = true)
             removeTrigger()
             stopSelf()
             return START_NOT_STICKY
         }
+        ControlCenterAccessibilityService.syncStrip(recovery = false)
+        // Existing 72x24dp below-status-bar strip stays active even when Accessibility override is on.
         refreshTrigger()
+        if (intent?.action == ACTION_OPEN_PANEL && !isLandscape && isScreenOn) {
+            handler.post { openPanel() }
+        }
         return START_STICKY
     }
 
@@ -235,6 +241,9 @@ class ControlCenterService : Service() {
                 if (isPanelOpen) panelView?.bindControls(ctrl.readState().copy(torchOn = on))
             }
         }
+        ctrl.startRadioUpdates {
+            handler.post { refreshState() }
+        }
         panel.bindControls(ctrl.readState())
         startMediaIfAllowed()
         panel.animateOpen()
@@ -244,6 +253,7 @@ class ControlCenterService : Service() {
         if (!isPanelOpen && panelView == null) return
         isPanelOpen = false
         controls?.stopTorchUpdates()
+        controls?.stopRadioUpdates()
         stopMedia()
         val panel = panelView ?: return
         if (immediate) {
@@ -383,17 +393,30 @@ class ControlCenterService : Service() {
         }
 
         override fun onSettings() = openShortcut(SystemControls.settingsIntents(), "Settings")
-        override fun onWifi() = openShortcut(SystemControls.wifiIntents(), "Wi-Fi panel")
+        override fun onWifi() {
+            val ok = controls?.toggleWifi() == true
+            if (!ok) {
+                toast("Wi-Fi toggle refused by system; opening panel.")
+                openShortcut(SystemControls.wifiIntents(), "Wi-Fi panel")
+            } else {
+                handler.postDelayed({ refreshState() }, 250L)
+            }
+        }
         override fun onMobileData() = openShortcut(SystemControls.mobileDataIntents(), "Mobile data panel")
         override fun onHotspot() = openShortcut(SystemControls.hotspotIntents(), "Hotspot settings")
         override fun onAirplane() = openShortcut(SystemControls.airplaneIntents(), "Airplane mode settings")
 
         override fun onBluetooth() {
-            val ok = controls?.toggleBluetooth() == true
-            if (!ok) {
-                openShortcut(SystemControls.bluetoothIntents(), "Bluetooth settings")
-            } else {
-                handler.postDelayed({ refreshState() }, 250L)
+            when (controls?.toggleBluetooth() ?: ToggleResult.FAILED) {
+                ToggleResult.OK -> {
+                    handler.postDelayed({ refreshState() }, 250L)
+                    handler.postDelayed({ refreshState() }, 900L)
+                }
+                ToggleResult.BUSY -> Unit
+                ToggleResult.FAILED -> {
+                    toast("Bluetooth toggle refused by system; opening settings.")
+                    openShortcut(SystemControls.bluetoothIntents(), "Bluetooth settings")
+                }
             }
         }
 
@@ -502,6 +525,17 @@ class ControlCenterService : Service() {
         private const val CHANNEL_ID = "lumen_control_center"
         private const val NOTIF_ID = 4102
         private const val SHORTCUT_CHECK_MS = 900L
+        const val ACTION_OPEN_PANEL = "dev.orogin.lumenhome.OPEN_CONTROL_CENTER"
+
+        fun openFromOverlay(context: Context) {
+            runCatching {
+                val app = context.applicationContext
+                if (ControlCenterPrefs.isEnabled(app) && ControlCenterPrefs.hasOverlayPermission(app)) {
+                    val intent = Intent(app, ControlCenterService::class.java).setAction(ACTION_OPEN_PANEL)
+                    app.startForegroundService(intent)
+                }
+            }
+        }
 
         fun syncState(context: Context) {
             runCatching {
@@ -516,6 +550,7 @@ class ControlCenterService : Service() {
 
         fun stop(context: Context) {
             runCatching {
+                ControlCenterAccessibilityService.syncStrip()
                 context.applicationContext.stopService(Intent(context.applicationContext, ControlCenterService::class.java))
             }
         }

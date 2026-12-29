@@ -1,6 +1,7 @@
 package dev.orogin.lumenhome.controlcenter
 
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
 import android.provider.Settings
 import dev.orogin.lumenhome.island.IslandPrefs
@@ -33,5 +34,16 @@ object ControlCenterPrefs {
 
     fun hasDndAccess(context: Context): Boolean = runCatching {
         context.getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true
+    }.getOrDefault(false)
+
+    fun hasAccessibilityService(context: Context): Boolean = runCatching {
+        val raw = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            ?: return@runCatching false
+        val expected = ComponentName(context, ControlCenterAccessibilityService::class.java)
+        raw.split(':').any { entry ->
+            val parsed = ComponentName.unflattenFromString(entry)
+            parsed != null && parsed.packageName == expected.packageName &&
+                parsed.className == expected.className
+        }
     }.getOrDefault(false)
 }

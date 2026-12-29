@@ -90,4 +90,20 @@ object ControlCenterMath {
         if (radius <= 0f || width <= 0f || height <= 0f) return 0f
         return minOf(radius * 1.24f, minOf(width, height) / 2f)
     }
+
+    fun accessibilityStripWidthPx(screenWidthPx: Int): Int =
+        (screenWidthPx.coerceAtLeast(1) * 0.35f).roundToInt().coerceAtLeast(1)
+
+    /** Resolves live mobile data state, preferring TelephonyManager.isDataEnabled for default data SIM. */
+    fun resolveMobileDataEnabled(
+        airplaneOn: Boolean,
+        telephonyEnabled: Boolean?,
+        globalSetting: Boolean?,
+        hasCellularNetwork: Boolean
+    ): Boolean {
+        if (airplaneOn) return false
+        if (telephonyEnabled != null) return telephonyEnabled
+        if (globalSetting != null) return globalSetting
+        return hasCellularNetwork
+    }
 }

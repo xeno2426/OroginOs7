@@ -130,36 +130,37 @@ Cannot all be programmatically read accurately on MIUI 12 without hidden APIs �
 | **Debug keystore** | Fixed `keystore/debug.keystore` committed in private repo | Required so sideloaded APK updates across Codespace sessions keep the same signature and preserve user layout/permissions. Never use for public store distribution. |
 | **User-facing branding** | Working name **Lumen Home**, package `dev.orogin.lumenhome`, original assets only | Zero Vivo/OriginOS icons, fonts, wallpapers, or trademarks. Name/package can be adjusted before Phase 0 code if preferred. |
 | **Phase 0 perf overlay** | In-activity `PerfOverlayView` (no overlay permission yet) | Keeps Phase 0 minimal and zero-permission; optional cross-app toggle can attach to `SYSTEM_ALERT_WINDOW` when Phase 4 introduces overlay permission. |
-## 5. Current Implementation (0.6.1-phase5) - overrides sections 1-4 where they differ
+## 5. Current Implementation (0.6.2-phase5) - overrides sections 1-4 where they differ
 
 Package `launcher/`:
-- HomeActivity: home, drawer, menus, widget menu, wallpaper/photo pickers (`pending_photo_id` saved with `commit()` due to `stateNotNeeded="true"`), legacy photo migration, recovery screen (disables/stops Island & Control Center on crash-loop), `onResume`/`onPause` syncState & `IslandBackdrop` foreground/blur updates
-- Board.kt: Grid, HomeBoard (drag/drop for apps/cards/new widgets, swipe up, card long-press resize / move-past-slop drag, squircle glass folder icon)
+- HomeActivity: home, drawer, menus, widget menu, wallpaper/photo pickers (`pending_photo_id` saved with `commit()` due to `stateNotNeeded="true"`), legacy photo migration, recovery screen (disables/stops Island & Control Center and removes Accessibility strip on crash-loop), `onResume`/`onPause` syncState & `IslandBackdrop` foreground/blur updates
+- Board.kt: Grid, HomeBoard (drag/drop, swipe, card long-press resize / move-past-slop drag, squircle glass folder icon)
 - Resize.kt: ResizeFrame (4 diamond edge handles, cell snap, min 2x1, no overlap, ACTION_CANCEL revert)
 - HomeBoard.kt: appItem (drop shadow `4f, 0f, 2f, #99000000`, 6dp gap), FolderView
-- Cards.kt, Widgets.kt: restyled clock (`tnum`, medium, tighter tracking, shadow), battery ring (charging green / <=20% amber / white, `tnum`, caption on large cards), Open-Meteo weather (`tnum` bold temp, muted subtitle), photo cards (`filesDir/photo_<id>.jpg`)
-- DrawerView.kt, AppList.kt: Apps/Widgets tabs, search field, 2-column live card preview gallery (`PreviewBox` intercepts child touches; previews cleared on Apps tab / after drag starts), 6dp drawer label gap
-- AppLoader.kt: app query, raw `iconResource` loader at xxhdpi with fallback, off-thread squircle masking (`AdaptiveIconDrawable` layers + `analyzeIconPixels` solid fill / scale-to-cover / plate), PNG icon cache (`_sq2` key), search ranking
+- Cards.kt, Widgets.kt: restyled cards, per-card photo file helper, Open-Meteo weather, photo cards (`filesDir/photo_<id>.jpg`)
+- DrawerView.kt, AppList.kt: Apps/Widgets tabs, search field, 2-column live card preview gallery, 6dp drawer label gap
+- AppLoader.kt: raw `iconResource` loader at xxhdpi with fallback, off-thread squircle masking (`_sq2` cache), search ranking
 - SlotLayout.kt: slots 0-19 grid (4x5), 20-23 dock; folders joined by '|', max 9; cards `#type#w#h` or `#photo#w#h#id`
-- Glass.kt: wallpaper copy, three-pass box blur (no RenderScript), `GlassDrawable` with aspect-aware 3-stop diagonal rim and vertical inner sheen (zero allocations in `draw`)
-- MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, Control Center toggle, overlay, background pop-up, notification access, `WRITE_SETTINGS`, DND access, and last 5 timestamped Island hide reasons
+- Glass.kt: wallpaper copy, three-pass box blur, `GlassDrawable` with aspect-aware 3-stop diagonal rim and vertical inner sheen
+- MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, Control Center toggle, optional Accessibility override row, overlay, background pop-up, notification access, `WRITE_SETTINGS`, DND access, and last 5 timestamped Island hide reasons
 
 Package `island/` (Phase 4 Steps 1, A, B — confirmed on Redmi 9i):
-- IslandMath, IslandBackdrop, IslandPrefs, MediaState, MediaArt, MediaTracker (shared with Control Center; never calls `recycle()`), IslandNotificationListener (media sessions only), IslandPillView (`isForceDarkAllowed=false`, `6dp` Liquid Glass capsule, `SpringAnimation` morph, 120ms crossfade, `getLocationOnScreen()` blur crop on Home / `#CC0B0B0F` over other apps, art glow, `tnum` progress bar, prev/play-pause/next), IslandOverlayService (`IMPORTANCE_MIN` channel `4101`, `120x24dp` pull strip w/ `isForceDarkAllowed=false` and 10m pause expiry)
+- IslandMath, IslandBackdrop, IslandPrefs, MediaState, MediaArt, MediaTracker (shared with Control Center; never calls `recycle()`), IslandNotificationListener (media sessions only), IslandPillView (`isForceDarkAllowed=false`, `6dp` Liquid Glass capsule), IslandOverlayService (`IMPORTANCE_MIN` channel `4101`, `120x24dp` pull strip w/ `isForceDarkAllowed=false`)
 
-Package `controlcenter/` (Phase 5 Step A visual overhaul — no Shizuku, no root, no screen capture):
-- ControlCenterMath: trigger clearance, dynamic Xiaomi brightness range/visible floor, volume mapping, ringer cycle with/without DND access, `batteryPercent`, `superellipseCornerK`
-- ControlCenterPrefs: independent `lumen_control_center` enabled flag (`commit()`) and safe probes (`canDrawOverlays`, `canWrite`, `isNotificationPolicyAccessGranted`, `hasNotificationAccess`)
-- SystemControls: public Android 10 APIs + sticky battery reading + Settings & Display shortcuts
-- ControlGlass, ControlCenterPanelView: `android:forceDarkAllowed="false"` + `isForceDarkAllowed=false` on every overlay view, lighter ~35% veil over cached blurred wallpaper (`dimAmount=0.08f`), continuous superellipse ~18% glass tiles with crisp `1dp` rim, white active state w/ dark icons, header (date/battery/settings), Wi-Fi/Data/Hotspot cluster + Airplane/Bluetooth pills, Ringer/DND pair + 2x2 media card beside tall Volume (left) & Brightness (right) sliders, 4 labelled square toggles (`Auto-rotate`, `Torch`, `Location`, `Display`), `ScrollView(fillViewport=true)` w/ swipe-up close when `!canScrollVertically(1)`
-- ControlCenterService: independent `IMPORTANCE_MIN` foreground service (`4102`), portrait-only `72x24dp` top-right trigger strip, closes before launching shortcuts, Toast hint + 900ms Home foreground check for MIUI background pop-up blocking
+Package `controlcenter/` (Phase 5 + 0.6.2 fixes — no Shizuku, no root, no screen capture):
+- ControlCenterMath: trigger clearance, dynamic Xiaomi brightness range/visible floor, volume mapping, ringer cycle, `batteryPercent`, `superellipseCornerK`, `accessibilityStripWidthPx`, `resolveMobileDataEnabled`
+- ControlCenterPrefs: independent `lumen_control_center` enabled flag (`commit()`) and safe probes (`canDrawOverlays`, `canWrite`, `isNotificationPolicyAccessGranted`, `hasNotificationAccess`, `hasAccessibilityService`)
+- SystemControls: `targetSdk 28` direct `WifiManager.setWifiEnabled()` (with Settings fallback), `BluetoothAdapter` `ToggleResult` (`OK`/`BUSY`/`FAILED`), dual-SIM `TelephonyManager.createForSubscriptionId(defaultDataSubId).isDataEnabled` (with fallback), Airplane live state, dynamic Xiaomi brightness max, sticky battery, panel-scoped live radio/network/data callbacks
+- ControlGlass, ControlCenterPanelView: Force Dark opt-out, ~35% veil over cached blurred wallpaper (`dimAmount=0.08f`), superellipse ~18% glass tiles, white active state w/ dark icons, header (date/battery/settings), Wi-Fi/Data/Hotspot cluster + Airplane/Bluetooth pills, Ringer/DND pair (`60dp`) + compact 2x2 media card (`124dp`) beside `196dp` Volume/Brightness sliders, 4 labelled square toggles (`Auto-rotate`, `Torch`, `Location`, `Display`), `dispatchTouchEvent` swipe start (`24dp` threshold) + `ScrollView(fillViewport=true)`
+- ControlCenterService: independent `IMPORTANCE_MIN` service (`4102`), keeps `72x24dp` below-status-bar strip active even when Accessibility override is on, `ACTION_OPEN_PANEL` entrypoint for Accessibility service
+- ControlCenterAccessibilityService: optional `BIND_ACCESSIBILITY_SERVICE` with `TYPE_ACCESSIBILITY_OVERLAY` over top-right 35% of status bar (`canRetrieveWindowContent=false`, zero events), removed in landscape, screen off, recovery, and when Control Center is disabled
 
 Decisions:
 - Layout lives in SharedPreferences `lumen_layout`, not AtomicJsonStore.
 - Three-pass box blur at 1/4 size instead of StackBlur/RenderScript; recomputed on each launcher start, no disk cache.
 - HomeActivity draws the wallpaper itself; glass samples by window position (`getLocationOnScreen()` for Island overlay).
-- Recovery is inside HomeActivity to avoid a HOME relaunch loop and disables Island & Control Center automatically.
+- Recovery is inside HomeActivity to avoid a HOME relaunch loop and disables Island/Control Center and removes the Accessibility strip automatically.
 - Card long-press opens `ResizeFrame`; moving past `scaledTouchSlop` clears it and starts drag-and-drop.
 - Drawer always reopens on `Apps`; dragging a widget preview hides the drawer first, starts drag while preview is attached, then clears previews via `reset()`.
-- Manifest declares `INTERNET`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `BIND_NOTIFICATION_LISTENER_SERVICE`, `WRITE_SETTINGS`, `ACCESS_NOTIFICATION_POLICY`, `BLUETOOTH`, `BLUETOOTH_ADMIN`, and `ACCESS_WIFI_STATE` (no `ACCESS_NETWORK_STATE`, no `CAMERA`, no location permissions, no `RECEIVE_BOOT_COMPLETED`).
+- `targetSdk = 28` (`minSdk = 29` unless Gradle requires lowering) enables direct `setWifiEnabled` on Android 10. Manifest declares `INTERNET`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `BIND_NOTIFICATION_LISTENER_SERVICE`, `BIND_ACCESSIBILITY_SERVICE` (on service), `WRITE_SETTINGS`, `ACCESS_NOTIFICATION_POLICY`, `BLUETOOTH`, `BLUETOOTH_ADMIN`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`, and `ACCESS_NETWORK_STATE` (no `CAMERA`, no location permissions, no `RECEIVE_BOOT_COMPLETED`).
 - Visual spec saved at `docs/LumenHomeElements.md`; `guide.md` and `agent.md` override on conflicts.
