@@ -78,13 +78,6 @@ class ControlCenterMathTest {
     }
 
     @Test
-    fun accessibilityStripWidthIsTopRightThirtyFivePercent() {
-        assertEquals(252, ControlCenterMath.accessibilityStripWidthPx(720))
-        assertEquals(378, ControlCenterMath.accessibilityStripWidthPx(1080))
-        assertEquals(1, ControlCenterMath.accessibilityStripWidthPx(0))
-    }
-
-    @Test
     fun resolveMobileDataPrefersTelephonyAndRespectsAirplaneMode() {
         assertFalse(
             ControlCenterMath.resolveMobileDataEnabled(
@@ -129,8 +122,30 @@ class ControlCenterMathTest {
     }
 
     @Test
-    fun formatStripBoundsAndPanelHeightFitRedmi9i() {
-        assertEquals("[468,0 - 720,64] (252x64)", ControlCenterMath.formatStripBounds(468, 0, 252, 64))
+    fun backdropCropAlignsFullScreenAndCompensatesOffset() {
+        val full = ControlCenterMath.backdropCrop(
+            viewWidth = 720, viewHeight = 1600,
+            fullScreenWidth = 720, fullScreenHeight = 1600,
+            blurWidth = 180, blurHeight = 400,
+            minScale = 4f, screenOffsetX = 0, screenOffsetY = 0
+        )
+        assertEquals(4f, full.scale, 0.001f)
+        assertEquals(0f, full.dx, 0.001f)
+        assertEquals(0f, full.dy, 0.001f)
+
+        val shifted = ControlCenterMath.backdropCrop(
+            viewWidth = 720, viewHeight = 1540,
+            fullScreenWidth = 720, fullScreenHeight = 1600,
+            blurWidth = 180, blurHeight = 400,
+            minScale = 4f, screenOffsetX = 0, screenOffsetY = 60
+        )
+        assertEquals(4f, shifted.scale, 0.001f)
+        assertEquals(0f, shifted.dx, 0.001f)
+        assertEquals(-60f, shifted.dy, 0.001f)
+    }
+
+    @Test
+    fun panelHeightAndSystemDialogCloseMatchRedmi9i() {
         assertTrue(ControlCenterMath.estimatedMinPanelHeightDp(38) <= 700)
         assertTrue(ControlCenterMath.estimatedMinPanelHeightDp(38) < 800)
         assertTrue(ControlCenterMath.shouldCloseOnSystemDialog("homekey"))

@@ -302,7 +302,6 @@ class HomeActivity : Activity() {
                 dev.orogin.lumenhome.island.IslandOverlayService.stop(this)
                 dev.orogin.lumenhome.controlcenter.ControlCenterPrefs.setEnabled(this, false)
                 dev.orogin.lumenhome.controlcenter.ControlCenterService.stop(this)
-                dev.orogin.lumenhome.controlcenter.ControlCenterAccessibilityService.removeStrip(recovery = true)
             }
             showRecovery()
         } else {
@@ -311,7 +310,6 @@ class HomeActivity : Activity() {
             runCatching {
                 dev.orogin.lumenhome.island.IslandOverlayService.syncState(this)
                 dev.orogin.lumenhome.controlcenter.ControlCenterService.syncState(this)
-                dev.orogin.lumenhome.controlcenter.ControlCenterAccessibilityService.syncStrip(recovery = false)
             }
         }
     }

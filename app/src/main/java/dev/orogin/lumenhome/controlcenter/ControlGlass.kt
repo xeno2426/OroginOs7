@@ -129,9 +129,30 @@ internal class BackdropBlurView(context: Context) : View(context) {
     private val blurMatrix = Matrix()
     private val tintPaint = Paint().apply { color = 0x590B0E14 } // ~35% veil so wallpaper glows through
     private val fallbackPaint = Paint().apply { color = 0x99121620.toInt() }
+    private val screenLoc = IntArray(2)
+    private var screenOffsetX = 0
+    private var screenOffsetY = 0
+    private var fullScreenW = 0
+    private var fullScreenH = 0
 
     init {
         isForceDarkAllowed = false
+        fitsSystemWindows = false
+        updateDisplayBounds()
+    }
+
+    private fun updateDisplayBounds() {
+        val dm = resources.displayMetrics
+        fullScreenW = dm.widthPixels
+        fullScreenH = dm.heightPixels
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        updateDisplayBounds()
+        getLocationOnScreen(screenLoc)
+        screenOffsetX = screenLoc[0]
+        screenOffsetY = screenLoc[1]
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -144,13 +165,19 @@ internal class BackdropBlurView(context: Context) : View(context) {
             }
             val shader = blurShader
             if (shader != null) {
-                val sx = maxOf(Glass.SCALE, width.toFloat() / maxOf(1, blur.width))
-                val sy = maxOf(Glass.SCALE, height.toFloat() / maxOf(1, blur.height))
-                val scale = maxOf(sx, sy)
-                val dx = (width - blur.width * scale) / 2f
-                val dy = (height - blur.height * scale) / 2f
-                blurMatrix.setScale(scale, scale)
-                blurMatrix.postTranslate(dx, dy)
+                val crop = ControlCenterMath.backdropCrop(
+                    viewWidth = width,
+                    viewHeight = height,
+                    fullScreenWidth = fullScreenW,
+                    fullScreenHeight = fullScreenH,
+                    blurWidth = blur.width,
+                    blurHeight = blur.height,
+                    minScale = Glass.SCALE,
+                    screenOffsetX = screenOffsetX,
+                    screenOffsetY = screenOffsetY
+                )
+                blurMatrix.setScale(crop.scale, crop.scale)
+                blurMatrix.postTranslate(crop.dx, crop.dy)
                 shader.setLocalMatrix(blurMatrix)
                 canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), blurPaint)
                 canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), tintPaint)
@@ -165,7 +192,7 @@ internal enum class ControlIconKind {
     WIFI, DATA, HOTSPOT, AIRPLANE,
     BLUETOOTH, RINGER_NORMAL, RINGER_VIBRATE, RINGER_SILENT,
     DND, TORCH, ROTATE, LOCATION, DISPLAY,
-    SCREENSHOT, LOCK, CAMERA, CALCULATOR,
+    ALARM, BATTERY_SAVER, CAMERA, CALCULATOR,
     SETTINGS, CHEVRON_RIGHT, MUSIC_NOTE,
     BRIGHTNESS, VOLUME,
     PREV, PLAY, PAUSE, NEXT
@@ -319,28 +346,30 @@ internal class ControlGlyphView(
                 canvas.drawLine(cx, cy + 5f * u, cx, cy + 8.5f * u, strokePaint)
                 canvas.drawLine(cx - 4.5f * u, cy + 8.5f * u, cx + 4.5f * u, cy + 8.5f * u, strokePaint)
             }
-            ControlIconKind.SCREENSHOT -> {
-                val outer = 8f * u
-                val arm = 3.6f * u
-                // Four corner crop brackets + small center shutter circle.
-                canvas.drawLine(cx - outer, cy - outer + arm, cx - outer, cy - outer, strokePaint)
-                canvas.drawLine(cx - outer, cy - outer, cx - outer + arm, cy - outer, strokePaint)
-                canvas.drawLine(cx + outer - arm, cy - outer, cx + outer, cy - outer, strokePaint)
-                canvas.drawLine(cx + outer, cy - outer, cx + outer, cy - outer + arm, strokePaint)
-                canvas.drawLine(cx - outer, cy + outer - arm, cx - outer, cy + outer, strokePaint)
-                canvas.drawLine(cx - outer, cy + outer, cx - outer + arm, cy + outer, strokePaint)
-                canvas.drawLine(cx + outer - arm, cy + outer, cx + outer, cy + outer, strokePaint)
-                canvas.drawLine(cx + outer, cy + outer, cx + outer, cy + outer - arm, strokePaint)
-                canvas.drawCircle(cx, cy, 2.2f * u, strokePaint)
+            ControlIconKind.ALARM -> {
+                val acy = cy + 1f * u
+                canvas.drawCircle(cx, acy, 6.6f * u, strokePaint)
+                canvas.drawLine(cx - 8f * u, cy - 5.2f * u, cx - 4.4f * u, cy - 8.2f * u, strokePaint)
+                canvas.drawLine(cx + 4.4f * u, cy - 8.2f * u, cx + 8f * u, cy - 5.2f * u, strokePaint)
+                canvas.drawLine(cx - 4.6f * u, cy + 6.6f * u, cx - 6.2f * u, cy + 8.6f * u, strokePaint)
+                canvas.drawLine(cx + 4.6f * u, cy + 6.6f * u, cx + 6.2f * u, cy + 8.6f * u, strokePaint)
+                canvas.drawLine(cx, acy, cx, acy - 3.8f * u, strokePaint)
+                canvas.drawLine(cx, acy, cx + 2.8f * u, acy + 1.6f * u, strokePaint)
             }
-            ControlIconKind.LOCK -> {
-                rect.set(cx - 4.2f * u, cy - 8.2f * u, cx + 4.2f * u, cy + 0.2f * u)
-                canvas.drawArc(rect, 180f, 180f, false, strokePaint)
-                canvas.drawLine(cx - 4.2f * u, cy - 4f * u, cx - 4.2f * u, cy - 1f * u, strokePaint)
-                canvas.drawLine(cx + 4.2f * u, cy - 4f * u, cx + 4.2f * u, cy - 1f * u, strokePaint)
-                rect.set(cx - 6.8f * u, cy - 1f * u, cx + 6.8f * u, cy + 8.4f * u)
+            ControlIconKind.BATTERY_SAVER -> {
+                rect.set(cx - 2.4f * u, cy - 8.6f * u, cx + 2.4f * u, cy - 6.4f * u)
+                canvas.drawRoundRect(rect, 0.8f * u, 0.8f * u, fillPaint)
+                rect.set(cx - 5.2f * u, cy - 6.2f * u, cx + 5.2f * u, cy + 8.4f * u)
                 canvas.drawRoundRect(rect, 2f * u, 2f * u, strokePaint)
-                canvas.drawCircle(cx, cy + 3.6f * u, 1.3f * u, fillPaint)
+                path.reset()
+                path.moveTo(cx + 0.8f * u, cy - 3.6f * u)
+                path.lineTo(cx - 2.2f * u, cy + 1.2f * u)
+                path.lineTo(cx + 0.2f * u, cy + 1.2f * u)
+                path.lineTo(cx - 0.8f * u, cy + 5.6f * u)
+                path.lineTo(cx + 2.2f * u, cy + 0.8f * u)
+                path.lineTo(cx - 0.2f * u, cy + 0.8f * u)
+                path.close()
+                canvas.drawPath(path, fillPaint)
             }
             ControlIconKind.CAMERA -> {
                 path.reset()

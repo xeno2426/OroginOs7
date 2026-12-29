@@ -486,11 +486,6 @@ class SystemControls(context: Context) {
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
         )
 
-        fun accessibilitySettingsIntents(pkg: String): Array<Intent> = arrayOf(
-            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
-        )
-
         fun settingsIntents(): Array<Intent> = arrayOf(
             Intent(Settings.ACTION_SETTINGS)
         )
@@ -516,5 +511,22 @@ class SystemControls(context: Context) {
             }
             return list.toTypedArray()
         }
+
+        fun alarmIntents(context: Context): Array<Intent> {
+            val list = mutableListOf<Intent>()
+            list.add(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS))
+            val pm = context.packageManager
+            for (pkg in arrayOf("com.android.deskclock", "com.google.android.deskclock", "com.miui.clock")) {
+                runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull()?.let { list.add(it) }
+            }
+            return list.toTypedArray()
+        }
+
+        fun batterySaverIntents(): Array<Intent> = arrayOf(
+            Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS),
+            Intent(Intent.ACTION_POWER_USAGE_SUMMARY),
+            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.powercenter.PowerSettings")),
+            Intent(Settings.ACTION_SETTINGS)
+        )
     }
 }

@@ -44,8 +44,6 @@ class ControlCenterService : Service() {
     private var triggerView: View? = null
     private var triggerParams: WindowManager.LayoutParams? = null
     private var panelView: ControlCenterPanelView? = null
-    private var panelWm: WindowManager? = null
-    private var panelAddedViaAccessibility = false
     private var mediaTracker: MediaTracker? = null
 
     private var currentMedia: MediaState? = null
@@ -57,7 +55,6 @@ class ControlCenterService : Service() {
     private var receiverRegistered = false
     private var timeTickRegistered = false
     private var pendingShortcutCheck: Runnable? = null
-    private var pendingScreenshot: Runnable? = null
     private val closeTimeout = Runnable {
         if (panelView != null && !isPanelOpen) {
             removePanelWindow()
@@ -69,7 +66,6 @@ class ControlCenterService : Service() {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     isScreenOn = false
-                    cancelPendingScreenshot()
                     closePanel(immediate = true)
                     removeTrigger()
                 }
@@ -112,24 +108,6 @@ class ControlCenterService : Service() {
         isScreenOn = runCatching { getSystemService(PowerManager::class.java)?.isInteractive != false }.getOrDefault(true)
         isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-        ControlCenterAccessibilityService.setPanelLostListener {
-            handler.post {
-                if (panelView != null) {
-                    handler.removeCallbacks(closeTimeout)
-                    isPanelOpen = false
-                    controls?.stopTorchUpdates()
-                    controls?.stopRadioUpdates()
-                    stopTimeTick()
-                    stopMedia()
-                    panelView?.cancelAnimations()
-                    panelView = null
-                    panelWm = null
-                    panelAddedViaAccessibility = false
-                    refreshTrigger()
-                }
-            }
-        }
-
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -145,18 +123,12 @@ class ControlCenterService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!ControlCenterPrefs.isEnabled(this) || !ControlCenterPrefs.hasOverlayPermission(this)) {
-            ControlCenterAccessibilityService.syncStrip()
             closePanel(immediate = true)
             removeTrigger()
             stopSelf()
             return START_NOT_STICKY
         }
-        ControlCenterAccessibilityService.syncStrip(recovery = false)
-        // Existing 72x24dp below-status-bar strip stays active even when Accessibility override is on.
         refreshTrigger()
-        if (intent?.action == ACTION_OPEN_PANEL && !isLandscape && isScreenOn) {
-            handler.post { openPanel() }
-        }
         return START_STICKY
     }
 
@@ -252,6 +224,7 @@ class ControlCenterService : Service() {
     private fun openPanel() {
         if (isPanelOpen || !isScreenOn || isLandscape) return
         if (!ControlCenterPrefs.isEnabled(this) || !ControlCenterPrefs.hasOverlayPermission(this)) return
+        val wm = windowManager ?: return
         val ctrl = controls ?: return
         if (panelView != null) {
             removePanelWindow()
@@ -261,44 +234,28 @@ class ControlCenterService : Service() {
         cancelPendingShortcutCheck()
 
         val panel = ControlCenterPanelView(this, panelCallbacks)
-        val accConnected = ControlCenterAccessibilityService.isConnected()
-        var chosenWm: WindowManager? = null
-        var viaAcc = false
-        if (accConnected) {
-            chosenWm = ControlCenterAccessibilityService.addPanelView(panel, 0.08f)
-            if (chosenWm != null) viaAcc = true
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_DIM_BEHIND,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            dimAmount = 0.08f
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-        if (chosenWm == null) {
-            val wm = windowManager ?: run {
-                refreshTrigger()
-                return
-            }
-            val lp = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_DIM_BEHIND,
-                PixelFormat.TRANSLUCENT
-            ).apply {
-                dimAmount = 0.08f
-            }
-            val added = runCatching {
-                wm.addView(panel, lp)
-                true
-            }.getOrDefault(false)
-            if (!added) {
-                refreshTrigger()
-                return
-            }
-            chosenWm = wm
+        val added = runCatching {
+            wm.addView(panel, lp)
+            true
+        }.getOrDefault(false)
+        if (!added) {
+            refreshTrigger()
+            return
         }
         panelView = panel
-        panelWm = chosenWm
-        panelAddedViaAccessibility = viaAcc
         isPanelOpen = true
 
-        panel.setAccessibilityActionsVisible(ControlCenterAccessibilityService.isConnected())
         ctrl.startTorchUpdates { on ->
             handler.post {
                 if (isPanelOpen) panelView?.bindControls(ctrl.readState().copy(torchOn = on))
@@ -337,20 +294,9 @@ class ControlCenterService : Service() {
     private fun removePanelWindow() {
         handler.removeCallbacks(closeTimeout)
         val panel = panelView ?: return
-        val viaAcc = panelAddedViaAccessibility
-        val wm = panelWm ?: windowManager
         panelView = null
-        panelWm = null
-        panelAddedViaAccessibility = false
         panel.cancelAnimations()
-        if (viaAcc) {
-            ControlCenterAccessibilityService.removePanelView(panel)
-            if (panel.isAttachedToWindow) {
-                runCatching { wm?.removeViewImmediate(panel) }
-            }
-        } else {
-            runCatching { wm?.removeViewImmediate(panel) }
-        }
+        runCatching { windowManager?.removeViewImmediate(panel) }
         refreshTrigger()
     }
 
@@ -366,11 +312,6 @@ class ControlCenterService : Service() {
         if (!timeTickRegistered) return
         runCatching { unregisterReceiver(timeTickReceiver) }
         timeTickRegistered = false
-    }
-
-    private fun cancelPendingScreenshot() {
-        pendingScreenshot?.let { handler.removeCallbacks(it) }
-        pendingScreenshot = null
     }
 
     private fun startMediaIfAllowed() {
@@ -567,26 +508,8 @@ class ControlCenterService : Service() {
         override fun onLocation() = openShortcut(SystemControls.locationIntents(), "Location settings")
         override fun onDisplay() = openShortcut(SystemControls.displayIntents(), "Display settings")
 
-        override fun onScreenshot() {
-            closePanel(immediate = true)
-            cancelPendingScreenshot()
-            val task = Runnable {
-                pendingScreenshot = null
-                if (!ControlCenterAccessibilityService.performScreenshot()) {
-                    toast("Couldn't take screenshot. Check Accessibility in MIUI setup.")
-                }
-            }
-            pendingScreenshot = task
-            handler.postDelayed(task, SCREENSHOT_DELAY_MS)
-        }
-
-        override fun onLockScreen() {
-            closePanel(immediate = true)
-            if (!ControlCenterAccessibilityService.performLockScreen()) {
-                toast("Couldn't lock screen. Check Accessibility in MIUI setup.")
-            }
-        }
-
+        override fun onAlarm() = openShortcut(SystemControls.alarmIntents(this@ControlCenterService), "Alarm")
+        override fun onBatterySaver() = openShortcut(SystemControls.batterySaverIntents(), "Battery saver")
         override fun onCamera() = openShortcut(SystemControls.cameraIntents(), "Camera")
         override fun onCalculator() = openShortcut(SystemControls.calculatorIntents(this@ControlCenterService), "Calculator")
 
@@ -639,9 +562,7 @@ class ControlCenterService : Service() {
 
     override fun onDestroy() {
         cancelPendingShortcutCheck()
-        cancelPendingScreenshot()
         handler.removeCallbacks(closeTimeout)
-        ControlCenterAccessibilityService.setPanelLostListener(null)
         closePanel(immediate = true)
         stopTimeTick()
         removeTrigger()
@@ -657,18 +578,6 @@ class ControlCenterService : Service() {
         private const val NOTIF_ID = 4102
         private const val SHORTCUT_CHECK_MS = 900L
         private const val CLOSE_TIMEOUT_MS = 600L
-        private const val SCREENSHOT_DELAY_MS = 250L
-        const val ACTION_OPEN_PANEL = "dev.orogin.lumenhome.OPEN_CONTROL_CENTER"
-
-        fun openFromOverlay(context: Context) {
-            runCatching {
-                val app = context.applicationContext
-                if (ControlCenterPrefs.isEnabled(app) && ControlCenterPrefs.hasOverlayPermission(app)) {
-                    val intent = Intent(app, ControlCenterService::class.java).setAction(ACTION_OPEN_PANEL)
-                    app.startForegroundService(intent)
-                }
-            }
-        }
 
         fun syncState(context: Context) {
             runCatching {
@@ -683,7 +592,6 @@ class ControlCenterService : Service() {
 
         fun stop(context: Context) {
             runCatching {
-                ControlCenterAccessibilityService.syncStrip()
                 context.applicationContext.stopService(Intent(context.applicationContext, ControlCenterService::class.java))
             }
         }

@@ -28,5 +28,4 @@
     <string name="crash_log_count_format">Open Crash Logs (%1$d)</string>
     <string name="reset_crash_guard">Reset Guard</string>
     <string name="crash_guard_reset_toast">Crash-loop guard cleared</string>
-    <string name="cc_accessibility_desc">Adds an invisible touch strip over the top-right 35% of the status bar and draws Lumen Control Center over the status bar when connected, and enables the optional Screenshot and Lock screen actions. Cannot read screen content and subscribes to no events.</string>
 </resources>

@@ -13,7 +13,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import dev.orogin.lumenhome.R
-import dev.orogin.lumenhome.controlcenter.ControlCenterAccessibilityService
 import dev.orogin.lumenhome.controlcenter.ControlCenterPrefs
 import dev.orogin.lumenhome.controlcenter.ControlCenterService
 import dev.orogin.lumenhome.island.IslandOverlayService
@@ -24,7 +23,6 @@ class MiuiSetupActivity : Activity() {
     private var islandToggle: Button? = null
     private var ccStatus: TextView? = null
     private var ccToggle: Button? = null
-    private var accessibilityStatus: TextView? = null
     private var overlayStatus: TextView? = null
     private var notifStatus: TextView? = null
     private var writeSettingsStatus: TextView? = null
@@ -83,7 +81,6 @@ class MiuiSetupActivity : Activity() {
                 val enable = !ControlCenterPrefs.isEnabled(this@MiuiSetupActivity)
                 ControlCenterPrefs.setEnabled(this@MiuiSetupActivity, enable)
                 ControlCenterService.syncState(this@MiuiSetupActivity)
-                ControlCenterAccessibilityService.syncStrip(recovery = false)
                 if (enable && !ControlCenterPrefs.hasOverlayPermission(this@MiuiSetupActivity)) {
                     Toast.makeText(this@MiuiSetupActivity, "Grant Display over other apps below", Toast.LENGTH_SHORT).show()
                 }
@@ -91,13 +88,6 @@ class MiuiSetupActivity : Activity() {
             }
             page.addView(this)
         }
-
-        accessibilityStatus = note("")
-        action(
-            "Open Accessibility settings",
-            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-            details
-        )
 
         overlayStatus = note("")
         action(
@@ -136,7 +126,7 @@ class MiuiSetupActivity : Activity() {
             details
         )
 
-        note("Bluetooth, Wi-Fi toggle/state, and network state permissions are granted at install time (no extra toggle needed). No location or camera permissions are requested.")
+        note("Bluetooth, Wi-Fi toggle/state, and network state permissions are granted at install time (no extra toggle needed). No location, camera, or accessibility permissions/services are included (keeps UPI apps such as Google Pay working).")
 
         hideReasonsText = note("")
 
@@ -152,7 +142,6 @@ class MiuiSetupActivity : Activity() {
         refreshRows()
         IslandOverlayService.syncState(this)
         ControlCenterService.syncState(this)
-        ControlCenterAccessibilityService.syncStrip(recovery = false)
     }
 
     private fun refreshRows() {
@@ -176,17 +165,6 @@ class MiuiSetupActivity : Activity() {
             else -> "Control Center: On (waiting for overlay access below)"
         }
         ccToggle?.text = if (ccEnabled) "Disable Control Center" else "Enable Control Center"
-
-        val accDiag = ControlCenterAccessibilityService.diagnostics(this)
-        accessibilityStatus?.text = "Status-bar swipe override (optional Accessibility): " +
-            (if (accDiag.enabled) "Enabled" else "Not enabled") +
-            ". Adds an invisible strip over the top-right 35% of the status bar, draws Control Center over the status bar when connected, and enables Screenshot and Lock screen actions. Cannot read screen content and subscribes to no events. The strip below the status bar stays active too until you confirm this works. MIUI may turn this off without Autostart + No restrictions.\n" +
-            "Diagnostics:\n" +
-            "- Enabled: ${accDiag.enabled}\n" +
-            "- Connected: ${accDiag.connected}\n" +
-            "- Top strip attached: ${accDiag.stripAttached} (${accDiag.stripBounds})\n" +
-            "- Last strip touch: ${accDiag.lastTouch}\n" +
-            "- Last addView error: ${accDiag.lastAddViewError}"
 
         overlayStatus?.text = "Display over other apps (Island + Control Center): " +
             if (hasOverlay) "Granted" else "Not granted"

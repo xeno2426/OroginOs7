@@ -10,7 +10,7 @@ Kotlin, Android Views and Canvas. No Compose, WebView, AppWidgetHost or RenderSc
 Target: Redmi 9i, Android 10, MIUI 12, 32-bit armeabi-v7a, 720x1600, not rooted.
 minSdk 29, targetSdk 28. Original assets and names only.
 
-## State: 0.6.3-phase5 (versionCode 22)
+## State: 0.6.4-phase5 (versionCode 23)
 Seen working on device: home, drawer, search, swipe up, crash recovery, grid, dock,
 folders, drag from drawer, wallpaper, glass, reboot persistence,
 clock/battery/weather cards, widget resize outline and drag-after-long-press (0.4.2),
@@ -19,19 +19,19 @@ Task 3 look and two independent photo cards (0.4.4),
 raw xxhdpi squircle icon filling across drawer/home/dock/folders (0.4.5),
 Island Steps A & B: pill stability, pull strip, landscape hide, Liquid Glass capsule, expanded card with art/progress/controls/glow (0.5.1–0.5.2),
 Control Center Step A visuals & layout (0.6.1).
-Not verified on device: 0.6.2 fixes (direct Wi-Fi via targetSdk 28 + CHANGE_WIFI_STATE, direct BT w/ BUSY guard + live receiver, live dual-SIM Mobile Data via TelephonyManager.isDataEnabled + ACCESS_NETWORK_STATE, swipe-up from Airplane/BT tiles, optional Accessibility top-right 35% status bar strip) and 0.6.3 fixes (full-screen TYPE_ACCESSIBILITY_OVERLAY panel covering status bar w/ SHORT_EDGES + live header time, Accessibility strip diagnostics in MIUI setup, compact Row 3 & Row 4 shortcuts fitting 720x1600 without scrolling — Screenshot & Lock screen when connected, Camera & Calculator always, ACTION_CLOSE_SYSTEM_DIALOGS close for both window types, 600ms close safety timeout).
+Not verified on device: 0.6.2–0.6.4 Control Center changes (direct Wi-Fi via targetSdk 28 + CHANGE_WIFI_STATE, direct BT w/ BUSY guard + live receiver, live dual-SIM Mobile Data via TelephonyManager.isDataEnabled + ACCESS_NETWORK_STATE, swipe-up from Airplane/BT tiles, AccessibilityService completely removed so Google Pay / UPI apps are not blocked, normal overlay backdrop extended behind status bar w/ FLAG_LAYOUT_IN_SCREEN + SHORT_EDGES + screen-offset aligned blur crop, live header time, Row 4 tiles Alarm / Battery saver / Camera / Calculator, ACTION_CLOSE_SYSTEM_DIALOGS close, 600ms close safety timeout).
 
 ## Code map (app/src/main/java/dev/orogin/lumenhome)
-- launcher/HomeActivity: home, drawer, menus, image pickers (`pending_photo_id` in prefs), legacy photo migration, recovery screen (disables Island & Control Center and removes Accessibility strip on crash-loop), `onResume`/`onPause` syncState & `IslandBackdrop` foreground/blur updates
+- launcher/HomeActivity: home, drawer, menus, image pickers (`pending_photo_id` in prefs), legacy photo migration, recovery screen (disables Island & Control Center on crash-loop), `onResume`/`onPause` syncState & `IslandBackdrop` foreground/blur updates
 - launcher/Board.kt: Grid, HomeBoard (drag/drop, swipe, card long-press resize / move-past-slop drag, squircle folder thumbnail)
 - launcher/Resize.kt: ResizeFrame
 - launcher/HomeBoard.kt: appItem (label shadow, 6dp gap), FolderView
 - launcher/Cards.kt, Widgets.kt: restyled cards, per-card photo file helper, Open-Meteo weather
 - launcher/DrawerView, AppList.kt, AppLoader.kt: drawer Apps/Widgets tabs, search, live card gallery, adapter (6dp gap), raw xxhdpi squircle icon loader & `_sq2` cache
 - launcher/SlotLayout.kt: layout model; launcher/Glass.kt: wallpaper, cached box blur, 3-stop rim & inner sheen GlassDrawable
-- launcher/MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, Control Center toggle, optional Accessibility override row + live diagnostics (enabled, connected, strip attached/bounds, last touch, last addView error), overlay, background pop-up, notification access, WRITE_SETTINGS, DND access, and last 5 Island hide reasons
+- launcher/MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, Control Center toggle, overlay, background pop-up, notification access, WRITE_SETTINGS, DND access, and last 5 Island hide reasons (no accessibility row)
 - island/: IslandMath, IslandPrefs, IslandBackdrop, MediaState, MediaArt, MediaTracker (shared with Control Center), IslandNotificationListener (media sessions only), IslandPillView (`isForceDarkAllowed=false`), IslandOverlayService (`pullHandleView` `isForceDarkAllowed=false`)
-- controlcenter/: ControlCenterMath (`formatStripBounds`, `estimatedMinPanelHeightDp`, `shouldCloseOnSystemDialog`), ControlCenterPrefs, SystemControls (`targetSdk 28` direct Wi-Fi + BT `ToggleResult` + dual-SIM `TelephonyManager.isDataEnabled` + Camera/Calculator intents + live radio/network/data callbacks while open), ControlGlass (incl. Screenshot/Lock/Camera/Calculator icons), ControlCenterPanelView (header time/date/battery/Settings, compact 184dp Row 2 w/ 118dp media card, Row 3 + Row 4 fitting 720x1600), ControlCenterService (prefers `TYPE_ACCESSIBILITY_OVERLAY` panel when connected w/ fallback, keeps 72x24dp strip active too, `ACTION_TIME_TICK`, `ACTION_CLOSE_SYSTEM_DIALOGS`, 600ms close timeout), ControlCenterAccessibilityService (optional `TYPE_ACCESSIBILITY_OVERLAY` top-right 35% status bar strip w/ `SHORT_EDGES` + full-screen panel host + `performGlobalAction` Screenshot/Lock, zero events, `canRetrieveWindowContent=false`)
+- controlcenter/: ControlCenterMath (`backdropCrop`, `estimatedMinPanelHeightDp`, `shouldCloseOnSystemDialog`), ControlCenterPrefs, SystemControls (`targetSdk 28` direct Wi-Fi + BT `ToggleResult` + dual-SIM `TelephonyManager.isDataEnabled` + Alarm/Battery saver/Camera/Calculator intents + live radio/network/data callbacks while open), ControlGlass (`BackdropBlurView` screen-offset aligned, Alarm/Battery saver/Camera/Calculator icons), ControlCenterPanelView (`fitsSystemWindows=false`, header time/date/battery/Settings, compact 184dp Row 2 w/ 118dp media card, Row 3 + Row 4 fitting 720x1600), ControlCenterService (`TYPE_APPLICATION_OVERLAY` w/ `FLAG_LAYOUT_IN_SCREEN` + `SHORT_EDGES`, 72x24dp below-status-bar strip, `ACTION_TIME_TICK`, `ACTION_CLOSE_SYSTEM_DIALOGS`, 600ms close timeout)
 
 ## Data (do not break existing saves)
 SharedPreferences lumen_layout, key "slots", one "slot value" per line.

@@ -36,9 +36,9 @@ import java.util.Locale
 import kotlin.math.abs
 
 /**
- * OriginOS 7-inspired Liquid Glass Control Center (0.6.3).
+ * OriginOS 7-inspired Liquid Glass Control Center (0.6.4).
  * Header includes time, date, battery, and Settings; compact Row 1/2/3/4 fit 720x1600 without scrolling.
- * Row 4 shows Screenshot and Lock screen only when Accessibility is connected, plus Camera and Calculator.
+ * Row 4 shows Alarm, Battery saver, Camera, and Calculator.
  */
 class ControlCenterPanelView(
     context: Context,
@@ -60,8 +60,8 @@ class ControlCenterPanelView(
         fun onAutoRotate()
         fun onLocation()
         fun onDisplay()
-        fun onScreenshot()
-        fun onLockScreen()
+        fun onAlarm()
+        fun onBatterySaver()
         fun onCamera()
         fun onCalculator()
         fun onBrightness(fraction: Float, commit: Boolean)
@@ -112,19 +112,17 @@ class ControlCenterPanelView(
         onFractionChanged = { f, commit -> callbacks.onBrightness(f, commit) }
     )
 
-    // Row 3: 4 labelled square toggles (moved up).
+    // Row 3: 4 labelled square toggles.
     private val rotateTile = SquareToggleTile(context, ControlIconKind.ROTATE, "Auto-rotate") { callbacks.onAutoRotate() }
     private val torchTile = SquareToggleTile(context, ControlIconKind.TORCH, "Torch") { callbacks.onTorch() }
     private val locationTile = SquareToggleTile(context, ControlIconKind.LOCATION, "Location") { callbacks.onLocation() }
     private val displayTile = SquareToggleTile(context, ControlIconKind.DISPLAY, "Display") { callbacks.onDisplay() }
 
-    // Row 4: Screenshot & Lock screen (shown only when Accessibility is connected) + Camera & Calculator.
-    private val screenshotTile = SquareToggleTile(context, ControlIconKind.SCREENSHOT, "Screenshot") { callbacks.onScreenshot() }
-    private val lockTile = SquareToggleTile(context, ControlIconKind.LOCK, "Lock screen") { callbacks.onLockScreen() }
+    // Row 4: Alarm, Battery saver, Camera, and Calculator.
+    private val alarmTile = SquareToggleTile(context, ControlIconKind.ALARM, "Alarm") { callbacks.onAlarm() }
+    private val batterySaverTile = SquareToggleTile(context, ControlIconKind.BATTERY_SAVER, "Battery saver") { callbacks.onBatterySaver() }
     private val cameraTile = SquareToggleTile(context, ControlIconKind.CAMERA, "Camera") { callbacks.onCamera() }
     private val calculatorTile = SquareToggleTile(context, ControlIconKind.CALCULATOR, "Calculator") { callbacks.onCalculator() }
-    private val accSpacerLeft = Space(context)
-    private val accSpacerRight = Space(context)
 
     private var openProgress = 0f
     private var isOpenTarget = false
@@ -156,6 +154,7 @@ class ControlCenterPanelView(
 
     init {
         isForceDarkAllowed = false
+        fitsSystemWindows = false
         isFocusable = true
         isFocusableInTouchMode = true
 
@@ -291,28 +290,27 @@ class ControlCenterPanelView(
 
         contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (10 * d).toInt(), 0.25f))
 
-        // Row 4: Screenshot & Lock screen (Accessibility only) + Camera & Calculator.
+        // Row 4: Alarm, Battery saver, Camera, and Calculator.
         val row4 = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        row4.addView(screenshotTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = tGap })
-        row4.addView(lockTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = tGap; marginEnd = tGap })
-        row4.addView(accSpacerLeft, LinearLayout.LayoutParams(0, 1, 1f))
+        row4.addView(alarmTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = tGap })
+        row4.addView(batterySaverTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = tGap; marginEnd = tGap })
         row4.addView(cameraTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = tGap; marginEnd = tGap })
         row4.addView(calculatorTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = tGap })
-        row4.addView(accSpacerRight, LinearLayout.LayoutParams(0, 1, 1f))
         contentColumn.addView(row4, LinearLayout.LayoutParams(-1, -2))
-        setAccessibilityActionsVisible(false)
 
         contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (8 * d).toInt(), 0.5f))
         contentColumn.addView(HandleBarView(context), LinearLayout.LayoutParams(-1, (14 * d).toInt()))
 
         val colW = minOf(resources.displayMetrics.widthPixels, (412 * d).toInt())
         val scrollHost = FrameLayout(context).apply {
+            fitsSystemWindows = false
             addView(contentColumn, LayoutParams(colW, -1, Gravity.CENTER_HORIZONTAL))
         }
         scrollView.apply {
+            fitsSystemWindows = false
             isFillViewport = true
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -345,13 +343,6 @@ class ControlCenterPanelView(
         dateView.text = SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(now)
     }
 
-    fun setAccessibilityActionsVisible(visible: Boolean) {
-        screenshotTile.visibility = if (visible) View.VISIBLE else View.GONE
-        lockTile.visibility = if (visible) View.VISIBLE else View.GONE
-        accSpacerLeft.visibility = if (visible) View.GONE else View.VISIBLE
-        accSpacerRight.visibility = if (visible) View.GONE else View.VISIBLE
-    }
-
     fun bindControls(state: ControlState) {
         updateClock()
         batteryView.text = "${state.batteryPercent}%"
@@ -382,8 +373,8 @@ class ControlCenterPanelView(
         locationTile.update(active = state.locationOn, icon = ControlIconKind.LOCATION, label = "Location")
         displayTile.update(active = false, icon = ControlIconKind.DISPLAY, label = "Display")
 
-        screenshotTile.update(active = false, icon = ControlIconKind.SCREENSHOT, label = "Screenshot")
-        lockTile.update(active = false, icon = ControlIconKind.LOCK, label = "Lock screen")
+        alarmTile.update(active = false, icon = ControlIconKind.ALARM, label = "Alarm")
+        batterySaverTile.update(active = false, icon = ControlIconKind.BATTERY_SAVER, label = "Battery saver")
         cameraTile.update(active = false, icon = ControlIconKind.CAMERA, label = "Camera")
         calculatorTile.update(active = false, icon = ControlIconKind.CALCULATOR, label = "Calculator")
 

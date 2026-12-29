@@ -1,7 +1,7 @@
 # Roadmap & Checklist - Lumen Home
 
-## Status (2026-12-29): 0.6.3-phase5, versionCode 22
-Control Center Step A (`0.6.1-phase5`) confirmed good on Redmi 9i. `0.6.3-phase5` adds full-screen `TYPE_ACCESSIBILITY_OVERLAY` panel over status bar (`SHORT_EDGES` + header time), top-strip diagnostics in MIUI setup, compact Row 3 & Row 4 shortcuts (Screenshot, Lock screen, Camera, Calculator) fitting 720x1600 without scrolling, `ACTION_CLOSE_SYSTEM_DIALOGS` close on Home/Recents for both window types, and a 600ms close safety timeout. Zero new permissions. Step B waits for confirmation.
+## Status (2026-12-29): 0.6.4-phase5, versionCode 23
+Control Center Step A (`0.6.1-phase5`) confirmed good on Redmi 9i. `0.6.4-phase5` removes `ControlCenterAccessibilityService` completely (Google Pay blocked payments while enabled), keeps the `72x24dp` below-status-bar strip, live header time, `ACTION_CLOSE_SYSTEM_DIALOGS`, and 600ms timeout, extends the normal overlay backdrop behind the status bar (`FLAG_LAYOUT_IN_SCREEN` + `SHORT_EDGES` + screen-offset aligned crop), and fills Row 4 with `Alarm`, `Battery saver`, `Camera`, and `Calculator`. Zero new permissions. Step B waits for confirmation.
 Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 
 ### Done and seen working on device
@@ -250,5 +250,9 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 - [ ] Awaiting Redmi 9i confirmation: Bluetooth direct toggle (and no Settings jump mid-transition), swipe-up starting on Airplane and Bluetooth tiles closes panel, live dual-SIM Mobile Data state (on/off with Wi-Fi on and off, and off in Airplane mode), live Wi-Fi & Airplane state, direct Wi-Fi toggle (`targetSdk 28` + `CHANGE_WIFI_STATE`, fallback if refused), shorter Volume/Brightness sliders and Media card, optional Accessibility override strip over top-right 35% of status bar opens Lumen Control Center instead of MIUI's (and existing `72x24dp` strip stays active too), removed in landscape/screen off/recovery/disabled
 
 ## 0.6.3-phase5 (Control Center Accessibility Panel, Diagnostics, Row 4 & Safe Close)
-- [ ] CI green (`v0.6.3-phase5`)
-- [ ] Awaiting Redmi 9i confirmation: Accessibility ON covers MIUI status bar cleanly (live header time, Back/swipe-up/tap-outside close, Settings button works), Accessibility OFF keeps `TYPE_APPLICATION_OVERLAY` window (Camera/Calculator centered), MIUI setup diagnostics reported after very top-right swipe (Enabled, Connected, Top strip attached + bounds, Last strip touch, Last addView error), Row 3 & Row 4 fit `720x1600` without scrolling, Screenshot (panel gone before capture), Lock screen, Camera, Calculator (incl. from inside another app), Home/Recents + gesture-navigation swipe close for both window types, no stuck close animation (600ms safety removal), Step B NOT started yet
+- [x] CI green (`v0.6.3-phase5`)
+- [ ] Tested on Redmi 9i: Google Pay blocked payments while AccessibilityService was enabled (removed completely in `0.6.4-phase5`)
+
+## 0.6.4-phase5 (Remove AccessibilityService for UPI/GPay, SHORT_EDGES Backdrop & 4-Tile Row 4)
+- [ ] CI green (`v0.6.4-phase5`)
+- [ ] Awaiting Redmi 9i confirmation: clean update over `0.6.3-phase5`, Lumen Home no longer appears in Accessibility settings and Google Pay allows payments, below-status-bar `72x24dp` strip opens Control Center, blurred backdrop extends behind status bar icons (no hard black cutoff), header live time updates, Row 1–4 fit `720x1600` without scrolling, Row 4 (`Alarm`, `Battery saver`, `Camera`, `Calculator`) open properly (incl. from inside another app) and handle missing apps safely, Home/Recents/gesture-nav swipe closes cleanly, no stuck close animation (600ms safety removal), Step B NOT started yet

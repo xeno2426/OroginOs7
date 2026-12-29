@@ -91,9 +91,6 @@ object ControlCenterMath {
         return minOf(radius * 1.24f, minOf(width, height) / 2f)
     }
 
-    fun accessibilityStripWidthPx(screenWidthPx: Int): Int =
-        (screenWidthPx.coerceAtLeast(1) * 0.35f).roundToInt().coerceAtLeast(1)
-
     /** Resolves live mobile data state, preferring TelephonyManager.isDataEnabled for default data SIM. */
     fun resolveMobileDataEnabled(
         airplaneOn: Boolean,
@@ -107,8 +104,29 @@ object ControlCenterMath {
         return hasCellularNetwork
     }
 
-    fun formatStripBounds(left: Int, top: Int, width: Int, height: Int): String =
-        "[$left,$top - ${left + width},${top + height}] (${width}x$height)"
+    data class BackdropCrop(val scale: Float, val dx: Float, val dy: Float)
+
+    /** Computes full-screen aligned blur crop even if the overlay window is vertically offset by the OS. */
+    fun backdropCrop(
+        viewWidth: Int,
+        viewHeight: Int,
+        fullScreenWidth: Int,
+        fullScreenHeight: Int,
+        blurWidth: Int,
+        blurHeight: Int,
+        minScale: Float,
+        screenOffsetX: Int,
+        screenOffsetY: Int
+    ): BackdropCrop {
+        val fw = maxOf(fullScreenWidth, viewWidth).coerceAtLeast(1).toFloat()
+        val fh = maxOf(fullScreenHeight, viewHeight).coerceAtLeast(1).toFloat()
+        val bw = blurWidth.coerceAtLeast(1).toFloat()
+        val bh = blurHeight.coerceAtLeast(1).toFloat()
+        val scale = maxOf(minScale, maxOf(fw / bw, fh / bh))
+        val dx = (fw - bw * scale) / 2f - screenOffsetX
+        val dy = (fh - bh * scale) / 2f - screenOffsetY
+        return BackdropCrop(scale = scale, dx = dx, dy = dy)
+    }
 
     /** Returns conservative minimum panel height in dp (must stay well below 800dp on 720x1600). */
     fun estimatedMinPanelHeightDp(topSafeInsetDp: Int = 38): Int =
