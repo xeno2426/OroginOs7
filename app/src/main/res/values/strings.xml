@@ -28,4 +28,5 @@
     <string name="crash_log_count_format">Open Crash Logs (%1$d)</string>
     <string name="reset_crash_guard">Reset Guard</string>
     <string name="crash_guard_reset_toast">Crash-loop guard cleared</string>
+    <string name="qs_control_center_label">Lumen Control Center</string>
 </resources>

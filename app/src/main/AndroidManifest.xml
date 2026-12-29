@@ -67,6 +67,26 @@
             android:name=".controlcenter.ControlCenterService"
             android:exported="false" />
 
+        <activity
+            android:name=".controlcenter.ControlCenterLaunchActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.LumenHome.TransparentTrampoline" />
+
+        <service
+            android:name=".controlcenter.ControlCenterTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_control_center"
+            android:label="@string/qs_control_center_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

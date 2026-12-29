@@ -9,6 +9,8 @@ class ControlCenterMathTest {
 
     @Test
     fun triggerClearsIslandAndPullStripOnRedmi9iWidth() {
+        assertEquals(72, ControlCenterMath.TRIGGER_WIDTH_DP)
+        assertEquals(40, ControlCenterMath.TRIGGER_HEIGHT_DP)
         assertTrue(ControlCenterMath.hasTriggerClearance(screenWidthDp = 360))
         assertTrue(ControlCenterMath.hasTriggerClearance(screenWidthDp = 360, triggerWidthDp = 72))
         assertFalse(ControlCenterMath.hasTriggerClearance(screenWidthDp = 360, triggerWidthDp = 90))

@@ -5,7 +5,7 @@ import kotlin.math.roundToInt
 /** Pure-Kotlin math for Control Center trigger clearance, sliders, brightness range, and ringer cycling. */
 object ControlCenterMath {
     const val TRIGGER_WIDTH_DP = 72
-    const val TRIGGER_HEIGHT_DP = 24
+    const val TRIGGER_HEIGHT_DP = 40
     const val DEFAULT_BRIGHTNESS_MAX = 255
 
     // AudioManager ringer mode constants kept as ints for pure-Kotlin unit testing.

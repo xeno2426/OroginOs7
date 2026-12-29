@@ -55,6 +55,7 @@ class ControlCenterService : Service() {
     private var receiverRegistered = false
     private var timeTickRegistered = false
     private var pendingShortcutCheck: Runnable? = null
+    private var pendingOpen: Runnable? = null
     private val closeTimeout = Runnable {
         if (panelView != null && !isPanelOpen) {
             removePanelWindow()
@@ -66,6 +67,7 @@ class ControlCenterService : Service() {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     isScreenOn = false
+                    cancelPendingOpen()
                     closePanel(immediate = true)
                     removeTrigger()
                 }
@@ -123,12 +125,17 @@ class ControlCenterService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!ControlCenterPrefs.isEnabled(this) || !ControlCenterPrefs.hasOverlayPermission(this)) {
+            cancelPendingOpen()
             closePanel(immediate = true)
             removeTrigger()
             stopSelf()
             return START_NOT_STICKY
         }
         refreshTrigger()
+        if (intent?.action == ACTION_OPEN_PANEL && !isLandscape && isScreenOn) {
+            val delayMs = intent.getLongExtra(EXTRA_DELAY_MS, 0L).coerceIn(0L, 500L)
+            scheduleOpenPanel(delayMs)
+        }
         return START_STICKY
     }
 
@@ -136,6 +143,7 @@ class ControlCenterService : Service() {
         super.onConfigurationChanged(newConfig)
         isLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
         if (isLandscape) {
+            cancelPendingOpen()
             closePanel(immediate = true)
             removeTrigger()
         } else {
@@ -156,11 +164,15 @@ class ControlCenterService : Service() {
             return
         }
         val wm = windowManager ?: return
+        val w = Tokens.dpPx(this, ControlCenterMath.TRIGGER_WIDTH_DP.toFloat())
+        val h = Tokens.dpPx(this, ControlCenterMath.TRIGGER_HEIGHT_DP.toFloat())
         val existing = triggerView
         val params = triggerParams
         if (existing != null && params != null) {
             val nextY = computeTriggerY()
-            if (params.y != nextY) {
+            if (params.width != w || params.height != h || params.y != nextY) {
+                params.width = w
+                params.height = h
                 params.y = nextY
                 runCatching { wm.updateViewLayout(existing, params) }
             }
@@ -560,8 +572,30 @@ class ControlCenterService : Service() {
             .build()
     }
 
+    private fun scheduleOpenPanel(delayMs: Long) {
+        cancelPendingOpen()
+        val task = Runnable {
+            pendingOpen = null
+            if (!isLandscape && isScreenOn) {
+                openPanel()
+            }
+        }
+        pendingOpen = task
+        if (delayMs > 0L) {
+            handler.postDelayed(task, delayMs)
+        } else {
+            handler.post(task)
+        }
+    }
+
+    private fun cancelPendingOpen() {
+        pendingOpen?.let { handler.removeCallbacks(it) }
+        pendingOpen = null
+    }
+
     override fun onDestroy() {
         cancelPendingShortcutCheck()
+        cancelPendingOpen()
         handler.removeCallbacks(closeTimeout)
         closePanel(immediate = true)
         stopTimeTick()
@@ -578,6 +612,20 @@ class ControlCenterService : Service() {
         private const val NOTIF_ID = 4102
         private const val SHORTCUT_CHECK_MS = 900L
         private const val CLOSE_TIMEOUT_MS = 600L
+        const val ACTION_OPEN_PANEL = "dev.orogin.lumenhome.OPEN_CONTROL_CENTER"
+        const val EXTRA_DELAY_MS = "open_delay_ms"
+
+        fun openPanel(context: Context, delayMs: Long = 0L) {
+            runCatching {
+                val app = context.applicationContext
+                if (ControlCenterPrefs.isEnabled(app) && ControlCenterPrefs.hasOverlayPermission(app)) {
+                    val intent = Intent(app, ControlCenterService::class.java)
+                        .setAction(ACTION_OPEN_PANEL)
+                        .putExtra(EXTRA_DELAY_MS, delayMs)
+                    app.startForegroundService(intent)
+                }
+            }
+        }
 
         fun syncState(context: Context) {
             runCatching {

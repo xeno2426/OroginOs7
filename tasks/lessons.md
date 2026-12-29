@@ -155,4 +155,11 @@
 - **Fix**: Removed `ControlCenterAccessibilityService` completely (service class, manifest declaration, XML config, string, setup row/diagnostics, top status-bar strip, Screenshot & Lock screen tiles). Kept the `72x24dp` below-status-bar `TYPE_APPLICATION_OVERLAY` trigger, extended the normal overlay panel behind the status bar (`FLAG_LAYOUT_IN_SCREEN`, `SHORT_EDGES`, `fitsSystemWindows=false`, screen-offset aligned `BackdropBlurView`), kept header live time, and filled Row 4 with `Alarm`, `Battery saver`, `Camera`, and `Calculator` (zero new permissions, safe missing-app handling).
 - **Rule**: Sideloaded accessibility services can block UPI/banking apps (such as Google Pay) even when minimal — do not ship an `AccessibilityService` in Lumen Home.
 
+### 2026-12-29 - Home Empty-Space Swipe Dispatch & QS Tile Shade Collapse
+- **Problem**: Adding `onSwipeDown` only in `HomeBoard.onInterceptTouchEvent` would miss slow downward swipes on empty space; broadcasting `ACTION_CLOSE_SYSTEM_DIALOGS` from a Quick Settings tile risks MIUI ignoring it or closing our own panel.
+- **Cause**: Android's `ViewGroup.dispatchTouchEvent` skips `onInterceptTouchEvent` for `ACTION_MOVE` when no child consumes `ACTION_DOWN` (`mFirstTouchTarget == null`), so empty-space moves go straight to `onTouchEvent`/`GestureDetector`. `ControlCenterService` also listens to `ACTION_CLOSE_SYSTEM_DIALOGS` to close itself on Home/Recents.
+- **Fix**: Shared pure-Kotlin `HomeSwipe.classify` across both `HomeBoard.onInterceptTouchEvent` (icons/folders/cards) and `HomeActivity`'s empty-space `GestureDetector` listener (slow drag + fling, single-fire `swipeHandled` flag, vertical-dominant `48dp` threshold). Raised trigger strip height to `72x40dp` (still `10dp` clear of the `196dp` compact Island pill). Added `ControlCenterTileService` calling `startActivityAndCollapse()` with a transparent no-animation `ControlCenterLaunchActivity` (`singleInstance`, `taskAffinity=""`, `excludeFromRecents="true"`) that schedules `ControlCenterService.openPanel(app, 120L)` and finishes immediately.
+- **Rule**: Handle Home empty-space drags in `onTouchEvent` (not only `onInterceptTouchEvent`), and use a transparent no-animation `startActivityAndCollapse()` trampoline from `TileService` instead of `ACTION_CLOSE_SYSTEM_DIALOGS` when the overlay itself closes on system-dialog broadcasts.
+
+
 

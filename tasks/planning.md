@@ -130,11 +130,11 @@ Cannot all be programmatically read accurately on MIUI 12 without hidden APIs �
 | **Debug keystore** | Fixed `keystore/debug.keystore` committed in private repo | Required so sideloaded APK updates across Codespace sessions keep the same signature and preserve user layout/permissions. Never use for public store distribution. |
 | **User-facing branding** | Working name **Lumen Home**, package `dev.orogin.lumenhome`, original assets only | Zero Vivo/OriginOS icons, fonts, wallpapers, or trademarks. Name/package can be adjusted before Phase 0 code if preferred. |
 | **Phase 0 perf overlay** | In-activity `PerfOverlayView` (no overlay permission yet) | Keeps Phase 0 minimal and zero-permission; optional cross-app toggle can attach to `SYSTEM_ALERT_WINDOW` when Phase 4 introduces overlay permission. |
-## 5. Current Implementation (0.6.4-phase5) - overrides sections 1-4 where they differ
+## 5. Current Implementation (0.6.5-phase5) - overrides sections 1-4 where they differ
 
 Package `launcher/`:
-- HomeActivity: home, drawer, menus, widget menu, wallpaper/photo pickers (`pending_photo_id` saved with `commit()` due to `stateNotNeeded="true"`), legacy photo migration, recovery screen (disables/stops Island & Control Center on crash-loop), `onResume`/`onPause` syncState & `IslandBackdrop` foreground/blur updates
-- Board.kt: Grid, HomeBoard (drag/drop, swipe, card long-press resize / move-past-slop drag, squircle glass folder icon)
+- HomeActivity: home (swipe-up drawer, swipe-down Control Center w/ Toast when off/missing overlay), drawer, menus, widget menu, wallpaper/photo pickers (`pending_photo_id` saved with `commit()` due to `stateNotNeeded="true"`), legacy photo migration, recovery screen (disables/stops Island & Control Center on crash-loop), `onResume`/`onPause` syncState & `IslandBackdrop` foreground/blur updates
+- Board.kt, HomeSwipe.kt: Grid, HomeBoard (vertical-dominant swipe up/down across empty space/icons/folders/cards, drag/drop, card long-press resize / move-past-slop drag, squircle glass folder icon)
 - Resize.kt: ResizeFrame (4 diamond edge handles, cell snap, min 2x1, no overlap, ACTION_CANCEL revert)
 - HomeBoard.kt: appItem (drop shadow `4f, 0f, 2f, #99000000`, 6dp gap), FolderView
 - Cards.kt, Widgets.kt: restyled cards, per-card photo file helper, Open-Meteo weather, photo cards (`filesDir/photo_<id>.jpg`)
@@ -142,17 +142,18 @@ Package `launcher/`:
 - AppLoader.kt: raw `iconResource` loader at xxhdpi with fallback, off-thread squircle masking (`_sq2` cache), search ranking
 - SlotLayout.kt: slots 0-19 grid (4x5), 20-23 dock; folders joined by '|', max 9; cards `#type#w#h` or `#photo#w#h#id`
 - Glass.kt: wallpaper copy, three-pass box blur, `GlassDrawable` with aspect-aware 3-stop diagonal rim and vertical inner sheen
-- MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, Control Center toggle, overlay, background pop-up, notification access, `WRITE_SETTINGS`, DND access, and last 5 timestamped Island hide reasons (no accessibility service row)
+- MiuiSetupActivity: Autostart, battery, gesture notice, Island toggle, Control Center toggle (w/ open-ways tip), overlay, background pop-up, notification access, `WRITE_SETTINGS`, DND access, and last 5 timestamped Island hide reasons (no accessibility service row)
 
 Package `island/` (Phase 4 Steps 1, A, B — confirmed on Redmi 9i):
 - IslandMath, IslandBackdrop, IslandPrefs, MediaState, MediaArt, MediaTracker (shared with Control Center; never calls `recycle()`), IslandNotificationListener (media sessions only), IslandPillView (`isForceDarkAllowed=false`, `6dp` Liquid Glass capsule), IslandOverlayService (`IMPORTANCE_MIN` channel `4101`, `120x24dp` pull strip w/ `isForceDarkAllowed=false`)
 
-Package `controlcenter/` (Phase 5 + 0.6.2–0.6.4 — no AccessibilityService, no Shizuku, no root, no screen capture):
-- ControlCenterMath: trigger clearance, dynamic Xiaomi brightness range/visible floor, volume mapping, ringer cycle, `batteryPercent`, `superellipseCornerK`, `resolveMobileDataEnabled`, `backdropCrop`, `estimatedMinPanelHeightDp` (`634dp`), `shouldCloseOnSystemDialog`
+Package `controlcenter/` (Phase 5 + 0.6.2–0.6.5 — no AccessibilityService, no Shizuku, no root, no screen capture):
+- ControlCenterMath: trigger clearance (`72x40dp`, 10dp clear of `196dp` compact Island pill), dynamic Xiaomi brightness range/visible floor, volume mapping, ringer cycle, `batteryPercent`, `superellipseCornerK`, `resolveMobileDataEnabled`, `backdropCrop`, `estimatedMinPanelHeightDp` (`634dp`), `shouldCloseOnSystemDialog`
 - ControlCenterPrefs: independent `lumen_control_center` enabled flag (`commit()`) and safe probes (`canDrawOverlays`, `canWrite`, `isNotificationPolicyAccessGranted`, `hasNotificationAccess`)
 - SystemControls: `targetSdk 28` direct `WifiManager.setWifiEnabled()` (with Settings fallback), `BluetoothAdapter` `ToggleResult` (`OK`/`BUSY`/`FAILED`), dual-SIM `TelephonyManager.createForSubscriptionId(defaultDataSubId).isDataEnabled` (with fallback), Airplane live state, dynamic Xiaomi brightness max, sticky battery, Alarm/Battery saver/Camera/Calculator intents, panel-scoped live radio/network/data callbacks
 - ControlGlass, ControlCenterPanelView: Force Dark opt-out, `fitsSystemWindows=false`, ~35% veil over screen-offset aligned cached blurred wallpaper (`dimAmount=0.08f`), superellipse ~18% glass tiles, white active state w/ dark icons, header (live time/date/battery/settings), Wi-Fi/Data/Hotspot cluster + Airplane/Bluetooth pills, Ringer/DND pair (`56dp`) + compact 2x2 media card (`118dp`) beside `184dp` Volume/Brightness sliders, Row 3 (`Auto-rotate`, `Torch`, `Location`, `Display`), Row 4 (`Alarm`, `Battery saver`, `Camera`, `Calculator`), `dispatchTouchEvent` swipe start (`24dp` threshold) + `ScrollView(fillViewport=true)`
-- ControlCenterService: independent `IMPORTANCE_MIN` service (`4102`), `TYPE_APPLICATION_OVERLAY` panel with `FLAG_LAYOUT_IN_SCREEN | FLAG_DIM_BEHIND` and `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`, `72x24dp` below-status-bar strip, panel-scoped `ACTION_TIME_TICK`, closes immediately on `ACTION_CLOSE_SYSTEM_DIALOGS`, `600ms` close safety timeout (`removeViewImmediate`)
+- ControlCenterService: independent `IMPORTANCE_MIN` service (`4102`), `TYPE_APPLICATION_OVERLAY` panel with `FLAG_LAYOUT_IN_SCREEN | FLAG_DIM_BEHIND` and `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`, `72x40dp` below-status-bar strip, `ACTION_OPEN_PANEL` / `openPanel(context, delayMs)`, panel-scoped `ACTION_TIME_TICK`, closes immediately on `ACTION_CLOSE_SYSTEM_DIALOGS`, `600ms` close safety timeout (`removeViewImmediate`)
+- ControlCenterTileService + ControlCenterLaunchActivity: `"Lumen Control Center"` Quick Settings tile (`BIND_QUICK_SETTINGS_TILE`, zero runtime permissions, zero accessibility) launching a transparent no-animation trampoline (`singleInstance`, `excludeFromRecents`, `taskAffinity=""`) via `startActivityAndCollapse()` that schedules `ControlCenterService.openPanel(app, 120L)`
 
 Decisions:
 - Layout lives in SharedPreferences `lumen_layout`, not AtomicJsonStore.
@@ -162,7 +163,7 @@ Decisions:
 - Card long-press opens `ResizeFrame`; moving past `scaledTouchSlop` clears it and starts drag-and-drop.
 - Drawer always reopens on `Apps`; dragging a widget preview hides the drawer first, starts drag while preview is attached, then clears previews via `reset()`.
 - No `AccessibilityService` in Lumen Home (`ControlCenterAccessibilityService` removed in `0.6.4-phase5` because sideloaded accessibility services can block UPI apps such as Google Pay).
-- `targetSdk = 28` (`minSdk = 29` unless Gradle requires lowering) enables direct `setWifiEnabled` on Android 10. Manifest declares `INTERNET`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `BIND_NOTIFICATION_LISTENER_SERVICE` (on service), `WRITE_SETTINGS`, `ACCESS_NOTIFICATION_POLICY`, `BLUETOOTH`, `BLUETOOTH_ADMIN`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`, and `ACCESS_NETWORK_STATE` (no `BIND_ACCESSIBILITY_SERVICE`, no `CAMERA`, no location permissions, no `RECEIVE_BOOT_COMPLETED`).
+- `targetSdk = 28` (`minSdk = 29` unless Gradle requires lowering) enables direct `setWifiEnabled` on Android 10. Manifest declares `INTERNET`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `BIND_NOTIFICATION_LISTENER_SERVICE` (on service), `BIND_QUICK_SETTINGS_TILE` (on tile service), `WRITE_SETTINGS`, `ACCESS_NOTIFICATION_POLICY`, `BLUETOOTH`, `BLUETOOTH_ADMIN`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`, and `ACCESS_NETWORK_STATE` (no `BIND_ACCESSIBILITY_SERVICE`, no `CAMERA`, no location permissions, no `RECEIVE_BOOT_COMPLETED`).
 - Visual spec saved at `docs/LumenHomeElements.md`; `guide.md` and `agent.md` override on conflicts.
 
 

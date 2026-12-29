@@ -13,8 +13,8 @@ android {
         applicationId = "dev.orogin.lumenhome"
         minSdk = 29
         targetSdk = 28
-        versionCode = 23
-        versionName = "0.6.4-phase5"
+        versionCode = 24
+        versionName = "0.6.5-phase5"
     }
 
     signingConfigs {

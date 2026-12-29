@@ -45,12 +45,15 @@ class HomeBoard(
     private val grid = Grid(context, SlotLayout.ROWS)
     val dock = Grid(context, 1)
     var onSwipeUp: () -> Unit = {}
+    var onSwipeDown: () -> Unit = {}
     var onDropApp: (String, Int) -> Unit = { _, _ -> }
     var onDropWidget: (String, Int) -> Unit = { _, _ -> }
     var onWidgetTap: (Int) -> Unit = {}
     var glass: Bitmap? = null
     private var model: SlotLayout? = null
+    private var downX = 0f
     private var downY = 0f
+    private var swipeHandled = false
     var onResize: (Int, Int, Int, Int) -> Unit = { _, _, _, _ -> }
     private var frame: ResizeFrame? = null
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -134,10 +137,30 @@ class HomeBoard(
                 !area.contains(event.rawX.toInt(), event.rawY.toInt())) clearFrame()
         }
         if (frame != null) return false
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) downY = event.y
-        val swiped = event.actionMasked == MotionEvent.ACTION_MOVE && downY - event.y > 48 * d
-        if (swiped) onSwipeUp()
-        return swiped
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                swipeHandled = false
+            }
+            MotionEvent.ACTION_MOVE -> if (!swipeHandled) {
+                when (HomeSwipe.classify(event.x - downX, event.y - downY, 48f * d)) {
+                    HomeSwipe.Direction.UP -> {
+                        swipeHandled = true
+                        onSwipeUp()
+                        return true
+                    }
+                    HomeSwipe.Direction.DOWN -> {
+                        swipeHandled = true
+                        onSwipeDown()
+                        return true
+                    }
+                    HomeSwipe.Direction.NONE -> Unit
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> swipeHandled = false
+        }
+        return false
     }
 
     fun bind(layout: SlotLayout, apps: Map<String, AppEntry>) {

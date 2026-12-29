@@ -1,7 +1,7 @@
 # Roadmap & Checklist - Lumen Home
 
-## Status (2026-12-29): 0.6.4-phase5, versionCode 23
-Control Center Step A (`0.6.1-phase5`) confirmed good on Redmi 9i. `0.6.4-phase5` removes `ControlCenterAccessibilityService` completely (Google Pay blocked payments while enabled), keeps the `72x24dp` below-status-bar strip, live header time, `ACTION_CLOSE_SYSTEM_DIALOGS`, and 600ms timeout, extends the normal overlay backdrop behind the status bar (`FLAG_LAYOUT_IN_SCREEN` + `SHORT_EDGES` + screen-offset aligned crop), and fills Row 4 with `Alarm`, `Battery saver`, `Camera`, and `Calculator`. Zero new permissions. Step B waits for confirmation.
+## Status (2026-12-29): 0.6.5-phase5, versionCode 24
+Accessibility stays removed (UPI / Google Pay safety). `0.6.5-phase5` makes Control Center easier to open via: (1) swipe down on empty space or icons on Lumen Home (Toast when off or missing overlay permission; drawer swipe-up and drag-and-drop preserved), (2) taller `72x40dp` top-right below-status-bar strip (10dp clear of compact Island pill, 48dp clear of pull strip), and (3) `"Lumen Control Center"` Quick Settings tile launching a transparent no-animation trampoline with `startActivityAndCollapse()` (no `ACTION_CLOSE_SYSTEM_DIALOGS` broadcast, no runtime permissions, no accessibility). Step B waits for confirmation.
 Build: push a v* tag, GitHub Actions releases the APK. Git runs from Termux.
 
 ### Done and seen working on device
@@ -254,5 +254,9 @@ Clock, battery and weather only (weather city needed). Media widget moves to Pha
 - [ ] Tested on Redmi 9i: Google Pay blocked payments while AccessibilityService was enabled (removed completely in `0.6.4-phase5`)
 
 ## 0.6.4-phase5 (Remove AccessibilityService for UPI/GPay, SHORT_EDGES Backdrop & 4-Tile Row 4)
-- [ ] CI green (`v0.6.4-phase5`)
-- [ ] Awaiting Redmi 9i confirmation: clean update over `0.6.3-phase5`, Lumen Home no longer appears in Accessibility settings and Google Pay allows payments, below-status-bar `72x24dp` strip opens Control Center, blurred backdrop extends behind status bar icons (no hard black cutoff), header live time updates, Row 1–4 fit `720x1600` without scrolling, Row 4 (`Alarm`, `Battery saver`, `Camera`, `Calculator`) open properly (incl. from inside another app) and handle missing apps safely, Home/Recents/gesture-nav swipe closes cleanly, no stuck close animation (600ms safety removal), Step B NOT started yet
+- [x] CI green (`v0.6.4-phase5`)
+- [ ] Awaiting Redmi 9i confirmation on remaining 0.6.4 checks (Google Pay unblocked, SHORT_EDGES backdrop behind status bar, Row 4 Alarm/Battery saver/Camera/Calculator)
+
+## 0.6.5-phase5 (Easier Control Center Open: Home Swipe-Down, 72x40dp Strip & QS Tile)
+- [ ] CI green (`v0.6.5-phase5`)
+- [ ] Awaiting Redmi 9i confirmation: clean update over `0.6.4-phase5`, swipe down on empty space AND on app icons/folders opens Control Center (short Toast when off or missing overlay permission), swipe up still opens drawer and long-press drag-and-drop/card resize still work, taller `72x40dp` top-right below-status-bar strip opens Control Center cleanly with no overlap against compact Island pill/pull strip, `"Lumen Control Center"` Quick Settings tile collapses MIUI shade cleanly via transparent no-animation trampoline and opens panel (incl. from inside another app, without self-closing), Accessibility stays absent and Google Pay works, Step B NOT started yet

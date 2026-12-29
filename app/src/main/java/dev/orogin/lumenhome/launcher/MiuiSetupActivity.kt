@@ -88,6 +88,7 @@ class MiuiSetupActivity : Activity() {
             }
             page.addView(this)
         }
+        note("Ways to open Control Center: swipe down anywhere on Lumen Home, swipe down at the top-right just below the status bar (72x40dp), or add the \"Lumen Control Center\" tile from the phone's Quick Settings edit menu.")
 
         overlayStatus = note("")
         action(

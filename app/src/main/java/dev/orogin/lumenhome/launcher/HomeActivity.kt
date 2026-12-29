@@ -322,16 +322,55 @@ class HomeActivity : Activity() {
             { slot -> removeItem(slot) },
             { slot -> openFolder(slot) }
         )
+        var emptyDownX = 0f
+        var emptyDownY = 0f
+        var emptySwipeHandled = false
         val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent) = true
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-                if (velocityY < -800f) openDrawer()
+            override fun onDown(e: MotionEvent): Boolean {
+                emptyDownX = e.x
+                emptyDownY = e.y
+                emptySwipeHandled = false
                 return true
             }
-            override fun onLongPress(e: MotionEvent) = showMenu()
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+                if (emptySwipeHandled || kotlin.math.abs(velocityY) <= kotlin.math.abs(velocityX)) return true
+                if (velocityY < -800f) {
+                    emptySwipeHandled = true
+                    openDrawer()
+                } else if (velocityY > 800f) {
+                    emptySwipeHandled = true
+                    openControlCenter()
+                }
+                return true
+            }
+            override fun onLongPress(e: MotionEvent) {
+                if (!emptySwipeHandled) showMenu()
+            }
         })
-        home.setOnTouchListener { _, event -> gestures.onTouchEvent(event) }
+        home.setOnTouchListener { _, event ->
+            val handledByDetector = gestures.onTouchEvent(event)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> if (!emptySwipeHandled) {
+                    when (HomeSwipe.classify(event.x - emptyDownX, event.y - emptyDownY, 48f * d)) {
+                        HomeSwipe.Direction.UP -> {
+                            emptySwipeHandled = true
+                            openDrawer()
+                            return@setOnTouchListener true
+                        }
+                        HomeSwipe.Direction.DOWN -> {
+                            emptySwipeHandled = true
+                            openControlCenter()
+                            return@setOnTouchListener true
+                        }
+                        HomeSwipe.Direction.NONE -> Unit
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> emptySwipeHandled = false
+            }
+            handledByDetector
+        }
         home.onSwipeUp = { openDrawer() }
+        home.onSwipeDown = { openControlCenter() }
         home.onWidgetTap = { widgetMenu(it) }
         home.onResize = { from, to, w, h -> slots.setBounds(from, to, w, h); save() }
         home.onDropApp = { app, slot -> slots.place(app, slot); save() }
@@ -388,6 +427,18 @@ class HomeActivity : Activity() {
         list.alpha = 0f
         list.visibility = View.VISIBLE
         list.animate().alpha(1f).translationY(0f).setDuration(180).start()
+    }
+
+    private fun openControlCenter() {
+        if (!dev.orogin.lumenhome.controlcenter.ControlCenterPrefs.isEnabled(this)) {
+            Toast.makeText(this, "Turn on Control Center in MIUI setup", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!dev.orogin.lumenhome.controlcenter.ControlCenterPrefs.hasOverlayPermission(this)) {
+            Toast.makeText(this, "Grant overlay access in MIUI setup", Toast.LENGTH_SHORT).show()
+            return
+        }
+        dev.orogin.lumenhome.controlcenter.ControlCenterService.openPanel(this)
     }
 
     private fun closeDrawer() {
