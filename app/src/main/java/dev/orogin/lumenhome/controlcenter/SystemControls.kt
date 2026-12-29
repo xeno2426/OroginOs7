@@ -499,5 +499,22 @@ class SystemControls(context: Context) {
             Intent(Settings.ACTION_DISPLAY_SETTINGS),
             Intent(Settings.ACTION_SETTINGS)
         )
+
+        fun cameraIntents(): Array<Intent> = arrayOf(
+            Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+            Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+        )
+
+        fun calculatorIntents(context: Context): Array<Intent> {
+            val list = mutableListOf<Intent>()
+            runCatching {
+                list.add(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR))
+            }
+            val pm = context.packageManager
+            for (pkg in arrayOf("com.miui.calculator", "com.google.android.calculator", "com.android.calculator2")) {
+                runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull()?.let { list.add(it) }
+            }
+            return list.toTypedArray()
+        }
     }
 }

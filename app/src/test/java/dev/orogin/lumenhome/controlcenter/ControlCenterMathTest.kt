@@ -127,4 +127,15 @@ class ControlCenterMathTest {
             )
         )
     }
+
+    @Test
+    fun formatStripBoundsAndPanelHeightFitRedmi9i() {
+        assertEquals("[468,0 - 720,64] (252x64)", ControlCenterMath.formatStripBounds(468, 0, 252, 64))
+        assertTrue(ControlCenterMath.estimatedMinPanelHeightDp(38) <= 700)
+        assertTrue(ControlCenterMath.estimatedMinPanelHeightDp(38) < 800)
+        assertTrue(ControlCenterMath.shouldCloseOnSystemDialog("homekey"))
+        assertTrue(ControlCenterMath.shouldCloseOnSystemDialog("recentapps"))
+        assertTrue(ControlCenterMath.shouldCloseOnSystemDialog("fs_gesture"))
+        assertTrue(ControlCenterMath.shouldCloseOnSystemDialog(null))
+    }
 }

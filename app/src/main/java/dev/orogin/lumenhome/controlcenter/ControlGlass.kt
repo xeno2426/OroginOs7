@@ -165,6 +165,7 @@ internal enum class ControlIconKind {
     WIFI, DATA, HOTSPOT, AIRPLANE,
     BLUETOOTH, RINGER_NORMAL, RINGER_VIBRATE, RINGER_SILENT,
     DND, TORCH, ROTATE, LOCATION, DISPLAY,
+    SCREENSHOT, LOCK, CAMERA, CALCULATOR,
     SETTINGS, CHEVRON_RIGHT, MUSIC_NOTE,
     BRIGHTNESS, VOLUME,
     PREV, PLAY, PAUSE, NEXT
@@ -317,6 +318,54 @@ internal class ControlGlyphView(
                 canvas.drawRoundRect(rect, 2f * u, 2f * u, strokePaint)
                 canvas.drawLine(cx, cy + 5f * u, cx, cy + 8.5f * u, strokePaint)
                 canvas.drawLine(cx - 4.5f * u, cy + 8.5f * u, cx + 4.5f * u, cy + 8.5f * u, strokePaint)
+            }
+            ControlIconKind.SCREENSHOT -> {
+                val outer = 8f * u
+                val arm = 3.6f * u
+                // Four corner crop brackets + small center shutter circle.
+                canvas.drawLine(cx - outer, cy - outer + arm, cx - outer, cy - outer, strokePaint)
+                canvas.drawLine(cx - outer, cy - outer, cx - outer + arm, cy - outer, strokePaint)
+                canvas.drawLine(cx + outer - arm, cy - outer, cx + outer, cy - outer, strokePaint)
+                canvas.drawLine(cx + outer, cy - outer, cx + outer, cy - outer + arm, strokePaint)
+                canvas.drawLine(cx - outer, cy + outer - arm, cx - outer, cy + outer, strokePaint)
+                canvas.drawLine(cx - outer, cy + outer, cx - outer + arm, cy + outer, strokePaint)
+                canvas.drawLine(cx + outer - arm, cy + outer, cx + outer, cy + outer, strokePaint)
+                canvas.drawLine(cx + outer, cy + outer, cx + outer, cy + outer - arm, strokePaint)
+                canvas.drawCircle(cx, cy, 2.2f * u, strokePaint)
+            }
+            ControlIconKind.LOCK -> {
+                rect.set(cx - 4.2f * u, cy - 8.2f * u, cx + 4.2f * u, cy + 0.2f * u)
+                canvas.drawArc(rect, 180f, 180f, false, strokePaint)
+                canvas.drawLine(cx - 4.2f * u, cy - 4f * u, cx - 4.2f * u, cy - 1f * u, strokePaint)
+                canvas.drawLine(cx + 4.2f * u, cy - 4f * u, cx + 4.2f * u, cy - 1f * u, strokePaint)
+                rect.set(cx - 6.8f * u, cy - 1f * u, cx + 6.8f * u, cy + 8.4f * u)
+                canvas.drawRoundRect(rect, 2f * u, 2f * u, strokePaint)
+                canvas.drawCircle(cx, cy + 3.6f * u, 1.3f * u, fillPaint)
+            }
+            ControlIconKind.CAMERA -> {
+                path.reset()
+                path.moveTo(cx - 8.5f * u, cy - 3.5f * u)
+                path.lineTo(cx - 4f * u, cy - 3.5f * u)
+                path.lineTo(cx - 2.6f * u, cy - 6.6f * u)
+                path.lineTo(cx + 2.6f * u, cy - 6.6f * u)
+                path.lineTo(cx + 4f * u, cy - 3.5f * u)
+                path.lineTo(cx + 8.5f * u, cy - 3.5f * u)
+                path.lineTo(cx + 8.5f * u, cy + 7f * u)
+                path.lineTo(cx - 8.5f * u, cy + 7f * u)
+                path.close()
+                canvas.drawPath(path, strokePaint)
+                canvas.drawCircle(cx, cy + 1.8f * u, 3.1f * u, strokePaint)
+            }
+            ControlIconKind.CALCULATOR -> {
+                rect.set(cx - 6.8f * u, cy - 8.2f * u, cx + 6.8f * u, cy + 8.2f * u)
+                canvas.drawRoundRect(rect, 2f * u, 2f * u, strokePaint)
+                rect.set(cx - 4.2f * u, cy - 5.6f * u, cx + 4.2f * u, cy - 2.6f * u)
+                canvas.drawRoundRect(rect, 0.8f * u, 0.8f * u, fillPaint)
+                val dotR = 1.25f * u
+                canvas.drawCircle(cx - 2.8f * u, cy + 1f * u, dotR, fillPaint)
+                canvas.drawCircle(cx + 2.8f * u, cy + 1f * u, dotR, fillPaint)
+                canvas.drawCircle(cx - 2.8f * u, cy + 4.8f * u, dotR, fillPaint)
+                canvas.drawCircle(cx + 2.8f * u, cy + 4.8f * u, dotR, fillPaint)
             }
             ControlIconKind.SETTINGS -> {
                 // Original rounded hexagon gear outline.

@@ -106,4 +106,16 @@ object ControlCenterMath {
         if (globalSetting != null) return globalSetting
         return hasCellularNetwork
     }
+
+    fun formatStripBounds(left: Int, top: Int, width: Int, height: Int): String =
+        "[$left,$top - ${left + width},${top + height}] (${width}x$height)"
+
+    /** Returns conservative minimum panel height in dp (must stay well below 800dp on 720x1600). */
+    fun estimatedMinPanelHeightDp(topSafeInsetDp: Int = 38): Int =
+        topSafeInsetDp + 36 + 10 + 148 + 10 + 184 + 12 + 75 + 10 + 75 + 8 + 14 + 14
+
+    fun shouldCloseOnSystemDialog(reason: String?): Boolean = when (reason?.lowercase()) {
+        null, "", "homekey", "recentapps", "fs_gesture", "gesture", "globalactions", "assist", "lock", "dream", "shade" -> true
+        else -> true
+    }
 }

@@ -11,6 +11,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.media.AudioManager
 import android.text.TextUtils
+import android.text.format.DateFormat
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -35,11 +36,9 @@ import java.util.Locale
 import kotlin.math.abs
 
 /**
- * OriginOS 7-inspired Liquid Glass Control Center (Step A visuals).
- * Lighter ~18% glass tiles, crisp 1dp rim, superellipse corners, white active state w/ dark icons,
- * header (date/battery/settings), connectivity cluster, Airplane/BT pills, Ringer/DND pair,
- * 2x2 media card beside tall Volume & Brightness sliders, and 4 labelled square toggles.
- * Uses Force Dark opt-out, zero draw allocations, and ScrollView-compatible swipe-up close.
+ * OriginOS 7-inspired Liquid Glass Control Center (0.6.3).
+ * Header includes time, date, battery, and Settings; compact Row 1/2/3/4 fit 720x1600 without scrolling.
+ * Row 4 shows Screenshot and Lock screen only when Accessibility is connected, plus Camera and Calculator.
  */
 class ControlCenterPanelView(
     context: Context,
@@ -61,6 +60,10 @@ class ControlCenterPanelView(
         fun onAutoRotate()
         fun onLocation()
         fun onDisplay()
+        fun onScreenshot()
+        fun onLockScreen()
+        fun onCamera()
+        fun onCalculator()
         fun onBrightness(fraction: Float, commit: Boolean)
         fun onVolume(fraction: Float, commit: Boolean)
         fun onVolumePanel()
@@ -80,6 +83,7 @@ class ControlCenterPanelView(
     private val contentColumn = LinearLayout(context)
 
     // Header.
+    private val timeView = TextView(context)
     private val dateView = TextView(context)
     private val batteryView = TextView(context)
     private val batteryGlyph = BatteryPillView(context)
@@ -92,7 +96,7 @@ class ControlCenterPanelView(
     private val airplanePill = PillGlassTile(context, ControlIconKind.AIRPLANE, "Airplane\nmode", showChevron = false) { callbacks.onAirplane() }
     private val btPill = PillGlassTile(context, ControlIconKind.BLUETOOTH, "Bluetooth", showChevron = true) { callbacks.onBluetooth() }
 
-    // Row 2: Ringer/DND pair + 2x2 Media card (left) beside tall Volume & Brightness sliders (right).
+    // Row 2: Ringer/DND pair + compact 2x2 Media card (left) beside Volume & Brightness sliders (right).
     private val ringerCircleBtn = CircleIconButton(context, ControlIconKind.RINGER_NORMAL, "Ringer mode") { callbacks.onRinger() }
     private val dndCircleBtn = CircleIconButton(context, ControlIconKind.DND, "Do Not Disturb") { callbacks.onDnd() }
     private val mediaCard = MediaCardView(context)
@@ -108,11 +112,19 @@ class ControlCenterPanelView(
         onFractionChanged = { f, commit -> callbacks.onBrightness(f, commit) }
     )
 
-    // Row 3: 4 labelled square toggles.
+    // Row 3: 4 labelled square toggles (moved up).
     private val rotateTile = SquareToggleTile(context, ControlIconKind.ROTATE, "Auto-rotate") { callbacks.onAutoRotate() }
     private val torchTile = SquareToggleTile(context, ControlIconKind.TORCH, "Torch") { callbacks.onTorch() }
     private val locationTile = SquareToggleTile(context, ControlIconKind.LOCATION, "Location") { callbacks.onLocation() }
     private val displayTile = SquareToggleTile(context, ControlIconKind.DISPLAY, "Display") { callbacks.onDisplay() }
+
+    // Row 4: Screenshot & Lock screen (shown only when Accessibility is connected) + Camera & Calculator.
+    private val screenshotTile = SquareToggleTile(context, ControlIconKind.SCREENSHOT, "Screenshot") { callbacks.onScreenshot() }
+    private val lockTile = SquareToggleTile(context, ControlIconKind.LOCK, "Lock screen") { callbacks.onLockScreen() }
+    private val cameraTile = SquareToggleTile(context, ControlIconKind.CAMERA, "Camera") { callbacks.onCamera() }
+    private val calculatorTile = SquareToggleTile(context, ControlIconKind.CALCULATOR, "Calculator") { callbacks.onCalculator() }
+    private val accSpacerLeft = Space(context)
+    private val accSpacerRight = Space(context)
 
     private var openProgress = 0f
     private var isOpenTarget = false
@@ -151,16 +163,16 @@ class ControlCenterPanelView(
         addView(backdrop, LayoutParams(-1, -1))
 
         val hPad = (18 * d).toInt()
-        val gap = (12 * d).toInt()
+        val gap = (10 * d).toInt()
         val colGap = (14 * d).toInt()
         contentColumn.apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(hPad, topInsetPx(), hPad, (20 * d).toInt())
+            setPadding(hPad, topInsetPx(), hPad, (14 * d).toInt())
             // Tapping empty space inside the scroll viewport closes the panel; tiles consume their own clicks.
             setOnClickListener { callbacks.onCloseRequested() }
         }
 
-        // Header: Date + Battery (left), Settings circle (right).
+        // Header: Time + Date + Battery (left), Settings circle (right).
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -169,45 +181,54 @@ class ControlCenterPanelView(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        dateView.apply {
-            textSize = 14.5f
+        timeView.apply {
+            textSize = 15.5f
+            fontFeatureSettings = "tnum"
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(0xF5FFFFFF.toInt())
+            setTextColor(Color.WHITE)
             maxLines = 1
         }
+        dateView.apply {
+            textSize = 13.5f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(0xD9FFFFFF.toInt())
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
         batteryView.apply {
-            textSize = 13f
+            textSize = 12.5f
             fontFeatureSettings = "tnum"
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(0xD9FFFFFF.toInt())
             maxLines = 1
         }
-        headerInfo.addView(dateView, LinearLayout.LayoutParams(-2, -2))
-        headerInfo.addView(batteryGlyph, LinearLayout.LayoutParams((22 * d).toInt(), (12 * d).toInt()).apply {
-            marginStart = (12 * d).toInt()
+        headerInfo.addView(timeView, LinearLayout.LayoutParams(-2, -2))
+        headerInfo.addView(dateView, LinearLayout.LayoutParams(-2, -2).apply { marginStart = (8 * d).toInt() })
+        headerInfo.addView(batteryGlyph, LinearLayout.LayoutParams((20 * d).toInt(), (11 * d).toInt()).apply {
+            marginStart = (10 * d).toInt()
         })
         headerInfo.addView(batteryView, LinearLayout.LayoutParams(-2, -2).apply {
-            marginStart = (5 * d).toInt()
+            marginStart = (4 * d).toInt()
         })
         header.addView(headerInfo, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(settingsBtn, LinearLayout.LayoutParams((38 * d).toInt(), (38 * d).toInt()))
-        contentColumn.addView(header, LinearLayout.LayoutParams(-1, (40 * d).toInt()))
+        header.addView(settingsBtn, LinearLayout.LayoutParams((34 * d).toInt(), (34 * d).toInt()))
+        contentColumn.addView(header, LinearLayout.LayoutParams(-1, (36 * d).toInt()))
 
-        contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (16 * d).toInt(), 0.4f))
+        contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (10 * d).toInt(), 0.25f))
 
         // Row 1: Connectivity cluster (left) + Airplane & Bluetooth pills (right).
-        val row1H = (160 * d).toInt()
+        val row1H = (148 * d).toInt()
         val row1 = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
 
         val cluster = GlassCardContainer(context, 28f * d).apply {
             orientation = LinearLayout.VERTICAL
-            val p = (12 * d).toInt()
+            val p = (10 * d).toInt()
             setPadding(p, p, p, p)
-            isClickable = true // prevents dead-space taps inside cluster from closing panel
+            isClickable = true
             addView(wifiRowBtn, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(View(context).apply { setBackgroundColor(0x26FFFFFF) }, LinearLayout.LayoutParams(-1, maxOf(1, (1 * d).toInt())).apply {
-                topMargin = (6 * d).toInt()
-                bottomMargin = (8 * d).toInt()
+                topMargin = (5 * d).toInt()
+                bottomMargin = (6 * d).toInt()
                 marginStart = (4 * d).toInt()
                 marginEnd = (4 * d).toInt()
             })
@@ -227,10 +248,10 @@ class ControlCenterPanelView(
         row1.addView(rightPills, LinearLayout.LayoutParams(0, row1H, 1f).apply { marginStart = colGap / 2 })
         contentColumn.addView(row1, LinearLayout.LayoutParams(-1, row1H))
 
-        contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (16 * d).toInt(), 0.35f))
+        contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (10 * d).toInt(), 0.25f))
 
-        // Row 2: Ringer/DND pair + compact 2x2 Media card (left) beside shorter Volume & Brightness sliders (right).
-        val row2H = (196 * d).toInt()
+        // Row 2: Ringer/DND pair + compact 2x2 Media card (left) beside Volume & Brightness sliders (right).
+        val row2H = (184 * d).toInt()
         val row2 = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
 
         val leftStack = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -241,11 +262,11 @@ class ControlCenterPanelView(
             setPadding(padH, (4 * d).toInt(), padH, (4 * d).toInt())
             isClickable = true
             addView(ringerCircleBtn, LinearLayout.LayoutParams(0, -1, 1f))
-            addView(View(context).apply { setBackgroundColor(0x2EFFFFFF) }, LinearLayout.LayoutParams(maxOf(1, (1 * d).toInt()), (24 * d).toInt()))
+            addView(View(context).apply { setBackgroundColor(0x2EFFFFFF) }, LinearLayout.LayoutParams(maxOf(1, (1 * d).toInt()), (22 * d).toInt()))
             addView(dndCircleBtn, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        leftStack.addView(pairPill, LinearLayout.LayoutParams(-1, (60 * d).toInt()))
-        leftStack.addView(mediaCard, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = (12 * d).toInt() })
+        leftStack.addView(pairPill, LinearLayout.LayoutParams(-1, (56 * d).toInt()))
+        leftStack.addView(mediaCard, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = (10 * d).toInt() })
         row2.addView(leftStack, LinearLayout.LayoutParams(0, row2H, 1f).apply { marginEnd = colGap / 2 })
 
         val slidersRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
@@ -254,22 +275,38 @@ class ControlCenterPanelView(
         row2.addView(slidersRow, LinearLayout.LayoutParams(0, row2H, 1f).apply { marginStart = colGap / 2 })
         contentColumn.addView(row2, LinearLayout.LayoutParams(-1, row2H))
 
-        contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (20 * d).toInt(), 0.7f))
+        contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (12 * d).toInt(), 0.35f))
 
-        // Row 3: 4 labelled square toggles.
+        // Row 3: 4 labelled square toggles (moved up).
+        val tGap = (6 * d).toInt()
         val row3 = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        val tGap = (6 * d).toInt()
         row3.addView(rotateTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = tGap })
         row3.addView(torchTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = tGap; marginEnd = tGap })
         row3.addView(locationTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = tGap; marginEnd = tGap })
         row3.addView(displayTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = tGap })
         contentColumn.addView(row3, LinearLayout.LayoutParams(-1, -2))
 
-        contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (14 * d).toInt(), 0.55f))
-        contentColumn.addView(HandleBarView(context), LinearLayout.LayoutParams(-1, (16 * d).toInt()))
+        contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (10 * d).toInt(), 0.25f))
+
+        // Row 4: Screenshot & Lock screen (Accessibility only) + Camera & Calculator.
+        val row4 = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        row4.addView(screenshotTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = tGap })
+        row4.addView(lockTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = tGap; marginEnd = tGap })
+        row4.addView(accSpacerLeft, LinearLayout.LayoutParams(0, 1, 1f))
+        row4.addView(cameraTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = tGap; marginEnd = tGap })
+        row4.addView(calculatorTile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = tGap })
+        row4.addView(accSpacerRight, LinearLayout.LayoutParams(0, 1, 1f))
+        contentColumn.addView(row4, LinearLayout.LayoutParams(-1, -2))
+        setAccessibilityActionsVisible(false)
+
+        contentColumn.addView(Space(context), LinearLayout.LayoutParams(-1, (8 * d).toInt(), 0.5f))
+        contentColumn.addView(HandleBarView(context), LinearLayout.LayoutParams(-1, (14 * d).toInt()))
 
         val colW = minOf(resources.displayMetrics.widthPixels, (412 * d).toInt())
         val scrollHost = FrameLayout(context).apply {
@@ -288,20 +325,35 @@ class ControlCenterPanelView(
             val top = insets.displayCutout?.safeInsetTop ?: 0
             if (top != cutoutTopPx) {
                 cutoutTopPx = top
-                contentColumn.setPadding(hPad, topInsetPx(), hPad, (20 * d).toInt())
+                contentColumn.setPadding(hPad, topInsetPx(), hPad, (14 * d).toInt())
             }
             insets
         }
+        updateClock()
         applyOpenVisuals(0f)
     }
 
     private fun topInsetPx(): Int {
         val statusBar = InsetsHelper.statusBarHeightFallback(context)
-        return maxOf(statusBar, cutoutTopPx) + (10 * d).toInt()
+        return maxOf(statusBar, cutoutTopPx) + (8 * d).toInt()
+    }
+
+    fun updateClock() {
+        val now = Date()
+        val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
+        timeView.text = SimpleDateFormat(pattern, Locale.getDefault()).format(now)
+        dateView.text = SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(now)
+    }
+
+    fun setAccessibilityActionsVisible(visible: Boolean) {
+        screenshotTile.visibility = if (visible) View.VISIBLE else View.GONE
+        lockTile.visibility = if (visible) View.VISIBLE else View.GONE
+        accSpacerLeft.visibility = if (visible) View.GONE else View.VISIBLE
+        accSpacerRight.visibility = if (visible) View.GONE else View.VISIBLE
     }
 
     fun bindControls(state: ControlState) {
-        dateView.text = SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date())
+        updateClock()
         batteryView.text = "${state.batteryPercent}%"
         batteryGlyph.setState(state.batteryPercent, state.isCharging)
 
@@ -330,6 +382,11 @@ class ControlCenterPanelView(
         locationTile.update(active = state.locationOn, icon = ControlIconKind.LOCATION, label = "Location")
         displayTile.update(active = false, icon = ControlIconKind.DISPLAY, label = "Display")
 
+        screenshotTile.update(active = false, icon = ControlIconKind.SCREENSHOT, label = "Screenshot")
+        lockTile.update(active = false, icon = ControlIconKind.LOCK, label = "Lock screen")
+        cameraTile.update(active = false, icon = ControlIconKind.CAMERA, label = "Camera")
+        calculatorTile.update(active = false, icon = ControlIconKind.CALCULATOR, label = "Calculator")
+
         mediaCard.setPermissionState(state.hasNotificationAccess)
     }
 
@@ -357,7 +414,7 @@ class ControlCenterPanelView(
         val clamped = progress.coerceIn(0f, 1f)
         backdrop.alpha = clamped
         scrollView.alpha = clamped
-        contentColumn.translationY = -32f * d * (1f - progress)
+        contentColumn.translationY = -28f * d * (1f - progress)
         val scale = IslandMath.lerp(0.95f, 1f, progress)
         contentColumn.scaleX = scale
         contentColumn.scaleY = scale
@@ -392,7 +449,6 @@ class ControlCenterPanelView(
             MotionEvent.ACTION_MOVE -> {
                 val dx = ev.rawX - downX
                 val dy = ev.rawY - downY
-                // Close on swipe-up whenever ScrollView can't scroll further down (fits screen or at bottom).
                 if (dy < -touchSlop && abs(dy) > abs(dx) && !scrollView.canScrollVertically(1)) {
                     return true
                 }
@@ -517,7 +573,7 @@ class ControlCenterPanelView(
             isClickable = true
             isFocusable = true
             contentDescription = description
-            val s = (20 * d).toInt()
+            val s = (18 * d).toInt()
             addView(glyph, LayoutParams(s, s, Gravity.CENTER))
             setOnClickListener { onClick() }
         }
@@ -549,11 +605,11 @@ class ControlCenterPanelView(
             setPadding((2 * d).toInt(), 0, (4 * d).toInt(), 0)
             setOnClickListener { onClick() }
 
-            val bs = (44 * d).toInt()
+            val bs = (40 * d).toInt()
             addView(badge, LayoutParams(bs, bs))
             labelView.apply {
                 text = "Wi-Fi"
-                textSize = 14f
+                textSize = 13.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(Color.WHITE)
                 maxLines = 1
@@ -585,7 +641,7 @@ class ControlCenterPanelView(
             isClickable = true
             isFocusable = true
             contentDescription = description
-            val bs = (46 * resources.displayMetrics.density).toInt()
+            val bs = (42 * resources.displayMetrics.density).toInt()
             addView(badge, LayoutParams(bs, bs, Gravity.CENTER))
             setOnClickListener { onClick() }
         }
@@ -652,7 +708,7 @@ class ControlCenterPanelView(
         onClick: () -> Unit
     ) : LinearLayout(context) {
         private val d = resources.displayMetrics.density
-        private val surface = GlassSurfacePainter(d, 28f * d)
+        private val surface = GlassSurfacePainter(d, 26f * d)
         private val badge = CircleBadgeView(context, iconKind)
         private val labelView = TextView(context)
         private val chevronView = ControlGlyphView(context, ControlIconKind.CHEVRON_RIGHT, 0xA6FFFFFF.toInt())
@@ -665,15 +721,15 @@ class ControlCenterPanelView(
             setWillNotDraw(false)
             isClickable = true
             isFocusable = true
-            val pad = (12 * d).toInt()
+            val pad = (10 * d).toInt()
             setPadding(pad, 0, pad, 0)
             setOnClickListener { onClick() }
 
-            val bs = (44 * d).toInt()
+            val bs = (40 * d).toInt()
             addView(badge, LayoutParams(bs, bs))
             labelView.apply {
                 text = label
-                textSize = 13f
+                textSize = 12.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(Color.WHITE)
                 maxLines = 2
@@ -681,7 +737,7 @@ class ControlCenterPanelView(
             }
             addView(labelView, LayoutParams(0, -2, 1f).apply { marginStart = (10 * d).toInt() })
             if (showChevron) {
-                addView(chevronView, LayoutParams((14 * d).toInt(), (14 * d).toInt()))
+                addView(chevronView, LayoutParams((13 * d).toInt(), (13 * d).toInt()))
             }
         }
 
@@ -725,18 +781,18 @@ class ControlCenterPanelView(
             isFocusable = true
             setOnClickListener { onClick() }
 
-            val boxSize = (64 * d).toInt()
+            val boxSize = (56 * d).toInt()
             addView(box, LayoutParams(boxSize, boxSize))
             labelView.apply {
                 text = label
-                textSize = 11.5f
+                textSize = 11f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(0xE6FFFFFF.toInt())
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
             }
-            addView(labelView, LayoutParams(-1, -2).apply { topMargin = (7 * d).toInt() })
+            addView(labelView, LayoutParams(-1, -2).apply { topMargin = (5 * d).toInt() })
         }
 
         fun update(active: Boolean, icon: ControlIconKind, label: String) {
@@ -751,7 +807,7 @@ class ControlCenterPanelView(
 
         private class SquareBoxView(context: Context, iconKind: ControlIconKind) : View(context) {
             private val d = resources.displayMetrics.density
-            private val surface = GlassSurfacePainter(d, 20f * d)
+            private val surface = GlassSurfacePainter(d, 18f * d)
             private val glyph = ControlGlyphView(context, iconKind, Color.WHITE)
             private var active = false
 
@@ -767,7 +823,7 @@ class ControlCenterPanelView(
 
             override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
                 super.onSizeChanged(w, h, oldw, oldh)
-                val s = (26 * d).toInt()
+                val s = (24 * d).toInt()
                 glyph.measure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY))
                 glyph.layout(0, 0, s, s)
             }
@@ -785,9 +841,9 @@ class ControlCenterPanelView(
 
     private inner class MediaCardView(context: Context) : LinearLayout(context) {
         private val d = resources.displayMetrics.density
-        private val surface = GlassSurfacePainter(d, 28f * d)
+        private val surface = GlassSurfacePainter(d, 26f * d)
         private val artBox = FrameLayout(context)
-        private val artSurface = GlassSurfacePainter(d, 14f * d)
+        private val artSurface = GlassSurfacePainter(d, 12f * d)
         private val artView = ImageView(context)
         private val notePlaceholder = ControlGlyphView(context, ControlIconKind.MUSIC_NOTE, 0xCCFFFFFF.toInt())
         private val titleView = TextView(context)
@@ -810,8 +866,8 @@ class ControlCenterPanelView(
             orientation = VERTICAL
             setWillNotDraw(false)
             isClickable = true
-            val pad = (11 * d).toInt()
-            setPadding(pad, pad, pad, (8 * d).toInt())
+            val pad = (10 * d).toInt()
+            setPadding(pad, pad, pad, (6 * d).toInt())
 
             permissionPrompt.apply {
                 text = "Enable notification access for media"
@@ -829,7 +885,7 @@ class ControlCenterPanelView(
                 gravity = Gravity.CENTER_VERTICAL
                 setOnClickListener { callbacks.onMediaOpen() }
             }
-            val artSize = (40 * d).toInt()
+            val artSize = (38 * d).toInt()
             artBox.apply {
                 setWillNotDraw(false)
                 background = object : android.graphics.drawable.Drawable() {
@@ -849,7 +905,7 @@ class ControlCenterPanelView(
                     }
                 }
                 addView(artView, FrameLayout.LayoutParams(-1, -1))
-                addView(notePlaceholder, FrameLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt(), Gravity.CENTER))
+                addView(notePlaceholder, FrameLayout.LayoutParams((18 * d).toInt(), (18 * d).toInt(), Gravity.CENTER))
             }
             topClickArea.addView(artBox, LayoutParams(artSize, artSize))
 
@@ -881,14 +937,14 @@ class ControlCenterPanelView(
                 orientation = HORIZONTAL
                 gravity = Gravity.CENTER
             }
-            val btnSize = (38 * d).toInt()
+            val btnSize = (36 * d).toInt()
             controls.addView(prevBtn, LayoutParams(btnSize, btnSize))
             controls.addView(playBtn, LayoutParams(btnSize, btnSize).apply {
                 marginStart = (4 * d).toInt()
                 marginEnd = (4 * d).toInt()
             })
             controls.addView(nextBtn, LayoutParams(btnSize, btnSize))
-            mediaContent.addView(controls, LayoutParams(-1, (38 * d).toInt()))
+            mediaContent.addView(controls, LayoutParams(-1, (36 * d).toInt()))
             addView(mediaContent, LayoutParams(-1, -1))
         }
 
@@ -972,7 +1028,7 @@ class ControlCenterPanelView(
             isClickable = true
             isFocusable = true
             contentDescription = description
-            val s = (21 * resources.displayMetrics.density).toInt()
+            val s = (20 * resources.displayMetrics.density).toInt()
             addView(glyph, LayoutParams(s, s, Gravity.CENTER))
             setOnClickListener { onClick() }
         }

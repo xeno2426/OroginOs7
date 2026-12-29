@@ -158,7 +158,6 @@ class MiuiSetupActivity : Activity() {
     private fun refreshRows() {
         val islandEnabled = IslandPrefs.isEnabled(this)
         val ccEnabled = ControlCenterPrefs.isEnabled(this)
-        val hasAccessibility = ControlCenterPrefs.hasAccessibilityService(this)
         val hasOverlay = IslandPrefs.hasOverlayPermission(this)
         val hasNotif = IslandPrefs.hasNotificationAccess(this)
         val hasWrite = ControlCenterPrefs.hasWriteSettings(this)
@@ -178,9 +177,16 @@ class MiuiSetupActivity : Activity() {
         }
         ccToggle?.text = if (ccEnabled) "Disable Control Center" else "Enable Control Center"
 
+        val accDiag = ControlCenterAccessibilityService.diagnostics(this)
         accessibilityStatus?.text = "Status-bar swipe override (optional Accessibility): " +
-            (if (hasAccessibility) "Enabled" else "Not enabled") +
-            ". Adds an invisible strip over the top-right 35% of the status bar so swiping down opens Lumen Control Center instead of MIUI's. Cannot read screen content and subscribes to no events. The strip below the status bar stays active too until you confirm this works. MIUI may turn this off without Autostart + No restrictions."
+            (if (accDiag.enabled) "Enabled" else "Not enabled") +
+            ". Adds an invisible strip over the top-right 35% of the status bar, draws Control Center over the status bar when connected, and enables Screenshot and Lock screen actions. Cannot read screen content and subscribes to no events. The strip below the status bar stays active too until you confirm this works. MIUI may turn this off without Autostart + No restrictions.\n" +
+            "Diagnostics:\n" +
+            "- Enabled: ${accDiag.enabled}\n" +
+            "- Connected: ${accDiag.connected}\n" +
+            "- Top strip attached: ${accDiag.stripAttached} (${accDiag.stripBounds})\n" +
+            "- Last strip touch: ${accDiag.lastTouch}\n" +
+            "- Last addView error: ${accDiag.lastAddViewError}"
 
         overlayStatus?.text = "Display over other apps (Island + Control Center): " +
             if (hasOverlay) "Granted" else "Not granted"

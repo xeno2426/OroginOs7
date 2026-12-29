@@ -44,6 +44,8 @@ class ControlCenterService : Service() {
     private var triggerView: View? = null
     private var triggerParams: WindowManager.LayoutParams? = null
     private var panelView: ControlCenterPanelView? = null
+    private var panelWm: WindowManager? = null
+    private var panelAddedViaAccessibility = false
     private var mediaTracker: MediaTracker? = null
 
     private var currentMedia: MediaState? = null
@@ -53,13 +55,21 @@ class ControlCenterService : Service() {
     private var isPanelOpen = false
     private var cutoutTopPx = 0
     private var receiverRegistered = false
+    private var timeTickRegistered = false
     private var pendingShortcutCheck: Runnable? = null
+    private var pendingScreenshot: Runnable? = null
+    private val closeTimeout = Runnable {
+        if (panelView != null && !isPanelOpen) {
+            removePanelWindow()
+        }
+    }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     isScreenOn = false
+                    cancelPendingScreenshot()
                     closePanel(immediate = true)
                     removeTrigger()
                 }
@@ -67,6 +77,19 @@ class ControlCenterService : Service() {
                     isScreenOn = true
                     refreshTrigger()
                 }
+                Intent.ACTION_CLOSE_SYSTEM_DIALOGS -> {
+                    if (isPanelOpen && ControlCenterMath.shouldCloseOnSystemDialog(intent.getStringExtra("reason"))) {
+                        closePanel(immediate = true)
+                    }
+                }
+            }
+        }
+    }
+
+    private val timeTickReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (isPanelOpen) {
+                panelView?.updateClock()
             }
         }
     }
@@ -89,10 +112,30 @@ class ControlCenterService : Service() {
         isScreenOn = runCatching { getSystemService(PowerManager::class.java)?.isInteractive != false }.getOrDefault(true)
         isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+        ControlCenterAccessibilityService.setPanelLostListener {
+            handler.post {
+                if (panelView != null) {
+                    handler.removeCallbacks(closeTimeout)
+                    isPanelOpen = false
+                    controls?.stopTorchUpdates()
+                    controls?.stopRadioUpdates()
+                    stopTimeTick()
+                    stopMedia()
+                    panelView?.cancelAnimations()
+                    panelView = null
+                    panelWm = null
+                    panelAddedViaAccessibility = false
+                    refreshTrigger()
+                }
+            }
+        }
+
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            @Suppress("DEPRECATION")
+            addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)
         }
         receiverRegistered = runCatching {
             registerReceiver(screenReceiver, filter)
@@ -209,33 +252,53 @@ class ControlCenterService : Service() {
     private fun openPanel() {
         if (isPanelOpen || !isScreenOn || isLandscape) return
         if (!ControlCenterPrefs.isEnabled(this) || !ControlCenterPrefs.hasOverlayPermission(this)) return
-        val wm = windowManager ?: return
         val ctrl = controls ?: return
+        if (panelView != null) {
+            removePanelWindow()
+        }
+        handler.removeCallbacks(closeTimeout)
         removeTrigger()
         cancelPendingShortcutCheck()
 
         val panel = ControlCenterPanelView(this, panelCallbacks)
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_DIM_BEHIND,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            dimAmount = 0.08f
+        val accConnected = ControlCenterAccessibilityService.isConnected()
+        var chosenWm: WindowManager? = null
+        var viaAcc = false
+        if (accConnected) {
+            chosenWm = ControlCenterAccessibilityService.addPanelView(panel, 0.08f)
+            if (chosenWm != null) viaAcc = true
         }
-        val added = runCatching {
-            wm.addView(panel, lp)
-            true
-        }.getOrDefault(false)
-        if (!added) {
-            refreshTrigger()
-            return
+        if (chosenWm == null) {
+            val wm = windowManager ?: run {
+                refreshTrigger()
+                return
+            }
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_DIM_BEHIND,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                dimAmount = 0.08f
+            }
+            val added = runCatching {
+                wm.addView(panel, lp)
+                true
+            }.getOrDefault(false)
+            if (!added) {
+                refreshTrigger()
+                return
+            }
+            chosenWm = wm
         }
         panelView = panel
+        panelWm = chosenWm
+        panelAddedViaAccessibility = viaAcc
         isPanelOpen = true
 
+        panel.setAccessibilityActionsVisible(ControlCenterAccessibilityService.isConnected())
         ctrl.startTorchUpdates { on ->
             handler.post {
                 if (isPanelOpen) panelView?.bindControls(ctrl.readState().copy(torchOn = on))
@@ -244,6 +307,7 @@ class ControlCenterService : Service() {
         ctrl.startRadioUpdates {
             handler.post { refreshState() }
         }
+        startTimeTick()
         panel.bindControls(ctrl.readState())
         startMediaIfAllowed()
         panel.animateOpen()
@@ -254,16 +318,59 @@ class ControlCenterService : Service() {
         isPanelOpen = false
         controls?.stopTorchUpdates()
         controls?.stopRadioUpdates()
+        stopTimeTick()
         stopMedia()
-        val panel = panelView ?: return
+        if (panelView == null) {
+            handler.removeCallbacks(closeTimeout)
+            return
+        }
         if (immediate) {
-            panel.cancelAnimations()
-            panelView = null
-            runCatching { windowManager?.removeViewImmediate(panel) }
-            refreshTrigger()
+            removePanelWindow()
         } else {
+            val panel = panelView ?: return
+            handler.removeCallbacks(closeTimeout)
+            handler.postDelayed(closeTimeout, CLOSE_TIMEOUT_MS)
             panel.animateClose()
         }
+    }
+
+    private fun removePanelWindow() {
+        handler.removeCallbacks(closeTimeout)
+        val panel = panelView ?: return
+        val viaAcc = panelAddedViaAccessibility
+        val wm = panelWm ?: windowManager
+        panelView = null
+        panelWm = null
+        panelAddedViaAccessibility = false
+        panel.cancelAnimations()
+        if (viaAcc) {
+            ControlCenterAccessibilityService.removePanelView(panel)
+            if (panel.isAttachedToWindow) {
+                runCatching { wm?.removeViewImmediate(panel) }
+            }
+        } else {
+            runCatching { wm?.removeViewImmediate(panel) }
+        }
+        refreshTrigger()
+    }
+
+    private fun startTimeTick() {
+        if (timeTickRegistered) return
+        timeTickRegistered = runCatching {
+            registerReceiver(timeTickReceiver, IntentFilter(Intent.ACTION_TIME_TICK))
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun stopTimeTick() {
+        if (!timeTickRegistered) return
+        runCatching { unregisterReceiver(timeTickReceiver) }
+        timeTickRegistered = false
+    }
+
+    private fun cancelPendingScreenshot() {
+        pendingScreenshot?.let { handler.removeCallbacks(it) }
+        pendingScreenshot = null
     }
 
     private fun startMediaIfAllowed() {
@@ -386,10 +493,7 @@ class ControlCenterService : Service() {
         override fun onCloseRequested() = closePanel(immediate = false)
 
         override fun onClosedSettled() {
-            val panel = panelView ?: return
-            panelView = null
-            runCatching { windowManager?.removeViewImmediate(panel) }
-            refreshTrigger()
+            removePanelWindow()
         }
 
         override fun onSettings() = openShortcut(SystemControls.settingsIntents(), "Settings")
@@ -463,6 +567,29 @@ class ControlCenterService : Service() {
         override fun onLocation() = openShortcut(SystemControls.locationIntents(), "Location settings")
         override fun onDisplay() = openShortcut(SystemControls.displayIntents(), "Display settings")
 
+        override fun onScreenshot() {
+            closePanel(immediate = true)
+            cancelPendingScreenshot()
+            val task = Runnable {
+                pendingScreenshot = null
+                if (!ControlCenterAccessibilityService.performScreenshot()) {
+                    toast("Couldn't take screenshot. Check Accessibility in MIUI setup.")
+                }
+            }
+            pendingScreenshot = task
+            handler.postDelayed(task, SCREENSHOT_DELAY_MS)
+        }
+
+        override fun onLockScreen() {
+            closePanel(immediate = true)
+            if (!ControlCenterAccessibilityService.performLockScreen()) {
+                toast("Couldn't lock screen. Check Accessibility in MIUI setup.")
+            }
+        }
+
+        override fun onCamera() = openShortcut(SystemControls.cameraIntents(), "Camera")
+        override fun onCalculator() = openShortcut(SystemControls.calculatorIntents(this@ControlCenterService), "Calculator")
+
         override fun onBrightness(fraction: Float, commit: Boolean) {
             val ctrl = controls ?: return
             if (!ControlCenterPrefs.hasWriteSettings(this@ControlCenterService)) {
@@ -512,7 +639,11 @@ class ControlCenterService : Service() {
 
     override fun onDestroy() {
         cancelPendingShortcutCheck()
+        cancelPendingScreenshot()
+        handler.removeCallbacks(closeTimeout)
+        ControlCenterAccessibilityService.setPanelLostListener(null)
         closePanel(immediate = true)
+        stopTimeTick()
         removeTrigger()
         if (receiverRegistered) {
             runCatching { unregisterReceiver(screenReceiver) }
@@ -525,6 +656,8 @@ class ControlCenterService : Service() {
         private const val CHANNEL_ID = "lumen_control_center"
         private const val NOTIF_ID = 4102
         private const val SHORTCUT_CHECK_MS = 900L
+        private const val CLOSE_TIMEOUT_MS = 600L
+        private const val SCREENSHOT_DELAY_MS = 250L
         const val ACTION_OPEN_PANEL = "dev.orogin.lumenhome.OPEN_CONTROL_CENTER"
 
         fun openFromOverlay(context: Context) {
